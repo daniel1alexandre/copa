@@ -64,6 +64,7 @@ export function getMatchSlotLineBadge(game, slot) {
 let currentCategory = 'prof';
 let currentSubtab = 'principal'; // principal | reversa_5_8 | reversa_9_16 | reversa_17_24 | reversa_25_27
 let currentViewMode = 'tree'; // tree | table
+let bracketFitScreen = true; // Por padrão, tudo em 1 tela única sem rolagem horizontal
 
 export function initBracketView() {
   window.openEditFirstRoundCardModal = (code, catId) => openEditFirstRoundCardModal(code, catId || currentCategory);
@@ -211,6 +212,52 @@ export function initBracketView() {
     renderBracket();
   };
 
+  window.toggleBracketFitScreen = () => {
+    bracketFitScreen = !bracketFitScreen;
+    renderBracket();
+    if (bracketFitScreen) {
+      setTimeout(() => {
+        if (typeof window.autoFitBracketToScreen === 'function') {
+          window.autoFitBracketToScreen();
+        }
+      }, 50);
+    }
+  };
+
+  window.autoFitBracketToScreen = () => {
+    if (!bracketFitScreen || currentViewMode !== 'tree') return;
+    const container = document.getElementById('bracketTreeContainer');
+    const wrapper = document.getElementById('bracketRoundsWrapper');
+    if (!container || !wrapper) return;
+
+    wrapper.style.transform = '';
+    wrapper.style.transformOrigin = 'top left';
+
+    const containerWidth = container.clientWidth;
+    const wrapperWidth = wrapper.scrollWidth;
+
+    if (wrapperWidth > containerWidth && containerWidth > 320) {
+      const scale = Math.max(0.55, (containerWidth - 6) / wrapperWidth);
+      wrapper.style.transform = `scale(${scale})`;
+      wrapper.style.transformOrigin = 'top left';
+      wrapper.style.width = `${Math.round(100 / scale)}%`;
+    } else {
+      wrapper.style.transform = '';
+      wrapper.style.width = '100%';
+    }
+  };
+
+  if (!window._bracketResizeBound) {
+    window._bracketResizeBound = true;
+    window.addEventListener('resize', () => {
+      if (bracketFitScreen && currentViewMode === 'tree') {
+        if (typeof window.autoFitBracketToScreen === 'function') {
+          window.autoFitBracketToScreen();
+        }
+      }
+    });
+  }
+
   window.goToCategoryManager = (catId) => {
     window.switchTab('categorias');
     if (window.selectCategoryTab) {
@@ -357,6 +404,14 @@ export function renderBracket() {
             🗑️ Limpar Resultados
           </button>
         ` : ''}
+        <!-- BOTÃO TUDO EM 1 TELA (ENQUADRAMENTO TOTAL) -->
+        <button class="btn btn-sm ${bracketFitScreen ? 'btn-primary' : 'btn-outline'}" 
+                style="height: 32px; font-weight: 800; display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; box-shadow: ${bracketFitScreen ? '0 2px 6px rgba(2, 128, 144, 0.3)' : 'none'};" 
+                onclick="window.toggleBracketFitScreen()" 
+                title="${bracketFitScreen ? 'Modo Tela Única ativado (sem rolagem horizontal). Clique para modo expandido.' : 'Ativar modo Tudo em 1 Tela'}">
+          ${bracketFitScreen ? '🖥️ Tudo em 1 Tela' : '↔️ Modo Expandido'}
+        </button>
+
         <!-- SELETOR DE MODO (ÁRVORE / TABELA) -->
         <div class="view-mode-toggle">
           <button class="view-mode-btn ${currentViewMode === 'tree' ? 'active' : ''}" onclick="window.switchBracketViewMode('tree')">
@@ -490,6 +545,14 @@ export function renderBracket() {
       `}
     </div>
   `;
+
+  if (bracketFitScreen && currentViewMode === 'tree') {
+    setTimeout(() => {
+      if (typeof window.autoFitBracketToScreen === 'function') {
+        window.autoFitBracketToScreen();
+      }
+    }, 50);
+  }
 }
 
 // Mapeamento de posições em disputa para os cabeçalhos das colunas
@@ -1039,47 +1102,47 @@ function renderTreeBracket(games, subtab) {
   };
 
   return `
-    <div class="bracket-tree-container">
+    <div class="bracket-tree-container ${bracketFitScreen ? 'fit-to-screen' : ''}" id="bracketTreeContainer">
       <!-- BARRA DE IDENTIFICAÇÃO DOS DOIS QUADRANTES -->
-      <div class="quadrants-header-bar" style="display: flex; align-items: stretch; justify-content: space-between; gap: 0.75rem; margin-bottom: 1.25rem; background: rgba(11, 40, 48, 0.85); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 8px; padding: 0.75rem 1rem; box-shadow: 0 4px 16px rgba(0,0,0,0.35); flex-wrap: wrap;">
+      <div class="quadrants-header-bar" style="display: flex; align-items: stretch; justify-content: space-between; gap: ${bracketFitScreen ? '0.35rem' : '0.75rem'}; margin-bottom: ${bracketFitScreen ? '0.65rem' : '1.25rem'}; background: rgba(11, 40, 48, 0.85); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 8px; padding: ${bracketFitScreen ? '0.4rem 0.6rem' : '0.75rem 1rem'}; box-shadow: 0 4px 16px rgba(0,0,0,0.35); flex-wrap: ${bracketFitScreen ? 'nowrap' : 'wrap'};">
         <!-- 1º QUADRANTE (LADO ESQUERDO) -->
-        <div style="flex: 1; min-width: 280px; background: linear-gradient(135deg, rgba(2, 128, 144, 0.35) 0%, rgba(2, 128, 144, 0.12) 100%); border: 1.5px solid #028090; border-radius: 6px; padding: 0.6rem 0.85rem; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
-          <div style="display: flex; align-items: center; gap: 0.6rem;">
-            <span style="font-size: 1.3rem;">🏷️</span>
-            <div>
-              <strong style="color: #ffffff; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.04em; font-family: var(--font-display);">1º Quadrante — Lado Esquerdo</strong>
-              <div style="font-size: 0.72rem; color: #a5f3fc; font-weight: 600;">Chave Superior • Linhas 1 a 16 (Confrontos C1 a C8 • Oitavas C17-C20 • Semi 1)</div>
+        <div style="flex: 1; ${bracketFitScreen ? 'min-width: 0;' : 'min-width: 280px;'} background: linear-gradient(135deg, rgba(2, 128, 144, 0.35) 0%, rgba(2, 128, 144, 0.12) 100%); border: 1.5px solid #028090; border-radius: 6px; padding: ${bracketFitScreen ? '0.35rem 0.5rem' : '0.6rem 0.85rem'}; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
+          <div style="display: flex; align-items: center; gap: 0.4rem; min-width: 0;">
+            <span style="font-size: ${bracketFitScreen ? '1.1rem' : '1.3rem'};">🏷️</span>
+            <div style="min-width: 0;">
+              <strong style="color: #ffffff; font-size: ${bracketFitScreen ? '0.8rem' : '0.9rem'}; text-transform: uppercase; letter-spacing: 0.04em; font-family: var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;">1º Quadrante (Esq)</strong>
+              <div style="font-size: ${bracketFitScreen ? '0.62rem' : '0.72rem'}; color: #a5f3fc; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Linhas 1-16 (C1-C8, Oitavas, Semi 1)</div>
             </div>
           </div>
-          <span style="background: #028090; color: #ffffff; font-size: 0.7rem; font-weight: 800; padding: 3px 8px; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.2);">QUADRANTE 1</span>
+          <span style="background: #028090; color: #ffffff; font-size: ${bracketFitScreen ? '0.6rem' : '0.7rem'}; font-weight: 800; padding: 2px 6px; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.2); flex-shrink: 0;">Q1</span>
         </div>
 
         ${sortedCenterEntries.length > 0 ? `
           <!-- CENTRO (FINAIS & PÓDIO) -->
-          <div style="flex: 0 0 auto; min-width: 240px; background: linear-gradient(135deg, rgba(245, 158, 11, 0.35) 0%, rgba(217, 119, 6, 0.15) 100%); border: 1.5px solid #f59e0b; border-radius: 6px; padding: 0.6rem 1rem; display: flex; align-items: center; justify-content: center; gap: 0.6rem; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.25);">
-            <span style="font-size: 1.4rem;">🏆</span>
-            <div style="text-align: center;">
-              <strong style="color: #fef08a; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.04em; font-family: var(--font-display);">Decisão & Pódio CBT</strong>
-              <div style="font-size: 0.72rem; color: #fde68a; font-weight: 700;">Grande Final & Disputa de Medalhas</div>
+          <div style="flex: 0 0 auto; ${bracketFitScreen ? 'min-width: 0; padding: 0.35rem 0.65rem;' : 'min-width: 240px; padding: 0.6rem 1rem;'} background: linear-gradient(135deg, rgba(245, 158, 11, 0.35) 0%, rgba(217, 119, 6, 0.15) 100%); border: 1.5px solid #f59e0b; border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 0.45rem; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.25);">
+            <span style="font-size: ${bracketFitScreen ? '1.15rem' : '1.4rem'};">🏆</span>
+            <div style="text-align: center; min-width: 0;">
+              <strong style="color: #fef08a; font-size: ${bracketFitScreen ? '0.8rem' : '0.9rem'}; text-transform: uppercase; letter-spacing: 0.04em; font-family: var(--font-display); white-space: nowrap;">Decisão & Pódio</strong>
+              <div style="font-size: ${bracketFitScreen ? '0.62rem' : '0.72rem'}; color: #fde68a; font-weight: 700; white-space: nowrap;">Grande Final & 3º Lugar</div>
             </div>
           </div>
         ` : ''}
 
         <!-- 2º QUADRANTE (LADO DIREITO) -->
-        <div style="flex: 1; min-width: 280px; background: linear-gradient(135deg, rgba(3, 105, 161, 0.35) 0%, rgba(3, 105, 161, 0.12) 100%); border: 1.5px solid #0369a1; border-radius: 6px; padding: 0.6rem 0.85rem; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
-          <span style="background: #0369a1; color: #ffffff; font-size: 0.7rem; font-weight: 800; padding: 3px 8px; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.2);">QUADRANTE 2</span>
-          <div style="display: flex; align-items: center; gap: 0.6rem; text-align: right;">
-            <div>
-              <strong style="color: #ffffff; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.04em; font-family: var(--font-display);">2º Quadrante — Lado Direito</strong>
-              <div style="font-size: 0.72rem; color: #bae6fd; font-weight: 600;">Chave Inferior • Linhas 17 a 32 (Confrontos C9 a C16 • Oitavas C21-C24 • Semi 2)</div>
+        <div style="flex: 1; ${bracketFitScreen ? 'min-width: 0;' : 'min-width: 280px;'} background: linear-gradient(135deg, rgba(3, 105, 161, 0.35) 0%, rgba(3, 105, 161, 0.12) 100%); border: 1.5px solid #0369a1; border-radius: 6px; padding: ${bracketFitScreen ? '0.35rem 0.5rem' : '0.6rem 0.85rem'}; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
+          <span style="background: #0369a1; color: #ffffff; font-size: ${bracketFitScreen ? '0.6rem' : '0.7rem'}; font-weight: 800; padding: 2px 6px; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.2); flex-shrink: 0;">Q2</span>
+          <div style="display: flex; align-items: center; gap: 0.4rem; text-align: right; min-width: 0;">
+            <div style="min-width: 0;">
+              <strong style="color: #ffffff; font-size: ${bracketFitScreen ? '0.8rem' : '0.9rem'}; text-transform: uppercase; letter-spacing: 0.04em; font-family: var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;">2º Quadrante (Dir)</strong>
+              <div style="font-size: ${bracketFitScreen ? '0.62rem' : '0.72rem'}; color: #bae6fd; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Linhas 17-32 (C9-C16, Oitavas, Semi 2)</div>
             </div>
-            <span style="font-size: 1.3rem;">🏷️</span>
+            <span style="font-size: ${bracketFitScreen ? '1.1rem' : '1.3rem'};">🏷️</span>
           </div>
         </div>
       </div>
 
       <!-- WRAPPER COM TODAS AS COLUNAS ALINHADAS EM DOIS QUADRANTES -->
-      <div class="bracket-rounds-wrapper" style="display: inline-flex; gap: 1.15rem; width: max-content; min-width: 100%; padding: 0 0.5rem; align-items: stretch;">
+      <div class="bracket-rounds-wrapper" id="bracketRoundsWrapper" style="${bracketFitScreen ? 'display: flex; width: 100%; min-width: 0; max-width: 100%; gap: 0.35rem; justify-content: space-between; align-items: stretch; padding: 0;' : 'display: inline-flex; gap: 1.15rem; width: max-content; min-width: 100%; padding: 0 0.5rem; align-items: stretch;'}">
         <!-- COLUNAS DO 1º QUADRANTE (LADO ESQUERDO) -->
         ${sortedLeftEntries.map(([faseName, pGames]) => renderColumn(faseName, pGames, 'left')).join('')}
 

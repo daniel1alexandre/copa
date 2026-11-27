@@ -975,4 +975,158 @@
   border-color: #dc2626;
 }
 
+/* ============================================================
+   MODO: TUDO EM UMA TELA (CHAVEAMENTO DOS DOIS QUADRANTES)
+   Elimina a rolagem horizontal e comprime proporcionalmente
+   para que 1º Quadrante, Finais e 2º Quadrante caibam 100% na tela.
+   ============================================================ */
+.bracket-tree-container.fit-to-screen {
+  overflow-x: hidden !important;
+  width: 100% !important;
+  padding: 0.65rem 0.35rem !important;
+  box-sizing: border-box !important;
+}
+
+.bracket-tree-container.fit-to-screen .bracket-rounds-wrapper {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  display: flex !important;
+  justify-content: space-between !important;
+  gap: 0.35rem !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.bracket-tree-container.fit-to-screen .bracket-round-column {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  width: auto !important;
+  padding: 0.35rem 0.2rem !important;
+  box-sizing: border-box !important;
+}
+
+.bracket-tree-container.fit-to-screen .round-header {
+  padding: 0.25rem 0.2rem !important;
+  margin-bottom: 0.4rem !important;
+}
+
+.bracket-tree-container.fit-to-screen .round-title {
+  font-size: 0.72rem !important;
+  line-height: 1.15 !important;
+  white-space: nowrap !important;
+  text-overflow: ellipsis !important;
+  overflow: hidden !important;
+}
+
+.bracket-tree-container.fit-to-screen .round-subtitle {
+  font-size: 0.62rem !important;
+  margin-top: 1px !important;
+}
+
+.bracket-tree-container.fit-to-screen .round-matches-list {
+  gap: 0.4rem !important;
+}
+
+.bracket-tree-container.fit-to-screen .bracket-match-card {
+  padding: 0.35rem 0.35rem !important;
+  border-radius: 5px !important;
+  font-size: 0.72rem !important;
+}
+
+.bracket-tree-container.fit-to-screen .match-card-header {
+  margin-bottom: 0.25rem !important;
+  padding-bottom: 0.2rem !important;
+}
+
+.bracket-tree-container.fit-to-screen .match-code-tag {
+  font-size: 0.65rem !important;
+  padding: 0.1rem 0.3rem !important;
+}
+
+.bracket-tree-container.fit-to-screen .match-team-row {
+  padding: 0.15rem 0.3rem !important;
+  min-height: 26px !important;
+  margin-bottom: 0.15rem !important;
+}
+
+.bracket-tree-container.fit-to-screen .slot-line-tag {
+  font-size: 0.6rem !important;
+  padding: 1px 4px !important;
+  margin-right: 3px !important;
+}
+
+.bracket-tree-container.fit-to-screen .match-team-row img {
+  width: 22px !important;
+  height: 17px !important;
+}
+
+.bracket-tree-container.fit-to-screen .match-team-row span {
+  font-size: 0.76rem !important;
+}
+
+.bracket-tree-container.fit-to-screen .team-lineup-card {
+  padding: 0.1rem 0.3rem !important;
+  margin-bottom: 0.15rem !important;
+  font-size: 0.62rem !important;
+}
+
+.bracket-tree-container.fit-to-screen .quadrants-header-bar {
+  gap: 0.4rem !important;
+  padding: 0.4rem 0.6rem !important;
+  margin-bottom: 0.75rem !important;
+}
+
+.bracket-tree-container.fit-to-screen .quadrants-header-bar > div {
+  min-width: 0 !important;
+}
+
+.bracket-tree-container.fit-to-screen .bracket-round-column.is-center-finals {
+  flex: 1.15 1 0 !important;
+}
+
+.bracket-tree-container.fit-to-screen input,
+.bracket-tree-container.fit-to-screen select {
+  min-width: 0 !important;
+  font-size: 0.68rem !important;
+  padding: 0.15rem 0.25rem !important;
+}
+
+.bracket-tree-container.fit-to-screen .round-dispute-pill {
+  font-size: 0.6rem !important;
+  padding: 1px 4px !important;
+}
+
+@media (max-width: 1400px) {
+  .bracket-tree-container.fit-to-screen {
+    padding: 0.4rem 0.2rem !important;
+  }
+  .bracket-tree-container.fit-to-screen .bracket-rounds-wrapper {
+    gap: 0.25rem !important;
+  }
+  .bracket-tree-container.fit-to-screen .bracket-round-column {
+    padding: 0.25rem 0.15rem !important;
+  }
+  .bracket-tree-container.fit-to-screen .bracket-match-card {
+    padding: 0.25rem 0.25rem !important;
+  }
+  .bracket-tree-container.fit-to-screen .match-code-tag {
+    font-size: 0.6rem !important;
+    padding: 0.05rem 0.25rem !important;
+  }
+  .bracket-tree-container.fit-to-screen .match-card-header span {
+    font-size: 0.65rem !important;
+  }
+  .bracket-tree-container.fit-to-screen .match-team-row span {
+    font-size: 0.68rem !important;
+  }
+  .bracket-tree-container.fit-to-screen .slot-line-tag {
+    font-size: 0.55rem !important;
+    padding: 1px 3px !important;
+  }
+}
+
+
+
 
