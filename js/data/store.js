@@ -238,6 +238,10 @@ class AppStore {
             parsed.categoryDrawnSeeds = {};
           }
 
+          if (!parsed.pointAdjustments) {
+            parsed.pointAdjustments = {};
+          }
+
           // Migração / Limpeza: Se ainda não estiver na versão de chaveamento limpo manual,
           // reseta todas as classificações e brackets das categorias para começar do zero (100% manual)
           if (!parsed._clean_manual_version || parsed._clean_manual_version < 3) {
@@ -298,6 +302,7 @@ class AppStore {
       categoryByes,
       categoryDrawnSeeds,
       pointsTable,
+      pointAdjustments: {},
       _clean_manual_version: 3,
       lastUpdated: new Date().toISOString()
     };
@@ -505,6 +510,31 @@ class AppStore {
       if (updated) this.save(false);
     }
     return this.state.pointsTable;
+  }
+
+  getFederationAdjustments() {
+    if (!this.state.pointAdjustments) {
+      this.state.pointAdjustments = {};
+    }
+    return this.state.pointAdjustments;
+  }
+
+  setFederationAdjustment(fedId, pontosAjuste, motivo = '') {
+    if (!this.state.pointAdjustments) {
+      this.state.pointAdjustments = {};
+    }
+    const val = parseFloat(pontosAjuste);
+    if (isNaN(val) || val === 0) {
+      delete this.state.pointAdjustments[fedId];
+    } else {
+      this.state.pointAdjustments[fedId] = {
+        pontos: val,
+        motivo: motivo || 'Penalização / Ajuste de pontos',
+        data: new Date().toISOString()
+      };
+    }
+    this.save(true, `Ajuste de pontos da federação ${fedId} atualizado (${val} pts)`);
+    return this.state.pointAdjustments;
   }
 
   getCategoryParticipatingFeds(categoryId) {

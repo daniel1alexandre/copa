@@ -32,15 +32,47 @@ export function initRankingView() {
       renderRanking();
     }
   };
+
+  window.handleOpenPenaltyModal = (fedId, fedNome, fedUf, currentAdj = 0, currentMotivo = '') => {
+    if (!window.auth || typeof window.auth.isAdmin !== 'function' || !window.auth.isAdmin()) {
+      toast.show({ title: 'Acesso Restrito', message: 'Apenas administradores podem ajustar pontuação ou registrar penalidades.', type: 'warning' });
+      return;
+    }
+    const promptVal = prompt(
+      `Ajuste de Pontos / Penalidade — ${fedNome} (${fedUf})\n\nInforme a quantidade de pontos a adicionar ou deduzir:\n- Para penalização/perda de pontos, digite número negativo (ex: -5 ou -10)\n- Para bônus, digite positivo (ex: 5)\n- Digite 0 para remover qualquer ajuste existente`,
+      currentAdj || '0'
+    );
+    if (promptVal === null) return;
+    const num = parseFloat(String(promptVal).replace(',', '.'));
+    if (isNaN(num)) {
+      toast.show({ title: 'Valor Inválido', message: 'Digite um número válido de pontos.', type: 'error' });
+      return;
+    }
+
+    let motivo = currentMotivo || '';
+    if (num !== 0) {
+      motivo = prompt('Justificativa / Motivo da penalização ou ajuste:', currentMotivo || 'Penalização regulamentar') || 'Penalização regulamentar';
+    }
+
+    store.setFederationAdjustment(fedId, num, motivo);
+    toast.show({
+      title: num < 0 ? 'Penalização Registrada' : (num > 0 ? 'Pontos Concedidos' : 'Ajuste Removido'),
+      message: `${fedNome}: ${num > 0 ? '+' : ''}${num} pts (${motivo || 'Sem justificativa'})`,
+      type: 'success'
+    });
+    renderRanking();
+  };
 }
 
 export function getRankedData(col = sortColumn, asc = sortAscending) {
   const feds = store.getFederations();
   const categories = store.getActiveCategories();
   const pointsTable = store.getPointsTable();
+  const adjustments = store.getFederationAdjustments ? store.getFederationAdjustments() : {};
 
   const scoreMatrix = {};
   feds.forEach(f => {
+    const adj = adjustments[f.id] || { pontos: 0, motivo: '' };
     scoreMatrix[f.id] = {
       id: f.id,
       nome: f.nome,
@@ -49,7 +81,9 @@ export function getRankedData(col = sortColumn, asc = sortAscending) {
       cor: f.cor,
       regiao: f.regiao,
       imagem: f.imagem || `assets/federations/${f.id}.jpg`,
-      total: 0
+      ajustePontos: adj.pontos || 0,
+      ajusteMotivo: adj.motivo || '',
+      total: adj.pontos || 0
     };
     categories.forEach(cat => {
       scoreMatrix[f.id][cat.id] = 0;
@@ -215,10 +249,18 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
               <th onclick="window.handleSortRanking('total')" style="cursor: pointer; text-align: center; background: #f1f5f9; color: var(--primary); font-weight: 800;">
                 TOTAL ${currentSortCol === 'total' ? (currentSortAsc ? '▲' : '▼') : '↕'}
               </th>
+              ${window.auth && typeof window.auth.isAdmin === 'function' && window.auth.isAdmin() ? `
+                <th style="text-align: center; width: 110px; background: #fff1f2; color: #be123c;">
+                  Penalidades / Ajustes
+                </th>
+              ` : ''}
             </tr>
           </thead>
           <tbody>
-            ${rankedList.map((item, index) => `
+            ${rankedList.map((item, index) => {
+              const hasAdj = Boolean(item.ajustePontos && item.ajustePontos !== 0);
+              const isAdmin = Boolean(window.auth && typeof window.auth.isAdmin === 'function' && window.auth.isAdmin());
+              return `
               <tr style="${index < 3 ? 'background: #fffdf5;' : ''}">
                 <td style="text-align: center;">
                   <span class="standings-badge-pos ${item.posicaoGeral <= 3 ? 'pos-' + item.posicaoGeral : 'pos-other'}">
@@ -230,7 +272,14 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
                     <img src="assets/federations/${item.id}.jpg" alt="${item.uf}" onerror="if (!this.dataset.triedPng) { this.dataset.triedPng = '1'; this.src='assets/federations/${item.id}.png'; } else if (!this.dataset.triedSvg) { this.dataset.triedSvg = '1'; this.src='assets/federations/${item.id}.svg'; } else { this.onerror=null; this.src='assets/logo.jpg'; }" style="width: 32px; height: 24px; border-radius: 3px; object-fit: contain; box-shadow: 0 1px 2px rgba(0,0,0,0.18); background: #ffffff; padding: 1px; flex-shrink: 0;">
                     <div>
                       <strong style="color: var(--accent-dark-blue); font-size: 0.9rem; white-space: nowrap;">${item.nome}</strong>
-                      <div style="font-size: 0.7rem; color: var(--text-muted);">${item.uf} • Região ${item.regiao}</div>
+                      <div style="font-size: 0.7rem; color: var(--text-muted); display: flex; align-items: center; gap: 6px;">
+                        <span>${item.uf} • Região ${item.regiao}</span>
+                        ${hasAdj ? `
+                          <span style="background: ${item.ajustePontos < 0 ? '#fee2e2' : '#dcfce7'}; color: ${item.ajustePontos < 0 ? '#991b1b' : '#166534'}; padding: 1px 6px; border-radius: 3px; font-weight: 800; font-size: 0.65rem;" title="${item.ajusteMotivo || 'Ajuste de pontos'}">
+                            ${item.ajustePontos > 0 ? '+' : ''}${item.ajustePontos} pts (${item.ajustePontos < 0 ? 'Penalidade' : 'Ajuste'})
+                          </span>
+                        ` : ''}
+                      </div>
                     </div>
                   </div>
                 </td>
@@ -268,9 +317,24 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
                 }).join('')}
                 <td style="text-align: center; vertical-align: middle; background: rgba(2, 128, 144, 0.08); font-weight: 900; font-size: 1.25rem; color: var(--accent-dark-blue);">
                   ${item.total} <span style="font-size: 0.75rem; color: var(--primary); font-weight: 700;">${item.total === 1 ? 'pt' : 'pts'}</span>
+                  ${hasAdj ? `
+                    <div style="font-size: 0.68rem; font-weight: 800; color: ${item.ajustePontos < 0 ? '#dc2626' : '#16a34a'};" title="${item.ajusteMotivo || ''}">
+                      (${item.ajustePontos > 0 ? '+' : ''}${item.ajustePontos} penalidade/ajuste)
+                    </div>
+                  ` : ''}
                 </td>
+                ${isAdmin ? `
+                  <td style="text-align: center; vertical-align: middle;">
+                    <button class="btn btn-sm" style="font-size: 0.72rem; padding: 0.2rem 0.5rem; background: #ffffff; border: 1.5px solid ${hasAdj ? '#f87171' : '#cbd5e1'}; color: ${hasAdj ? '#dc2626' : '#475569'}; border-radius: 4px; font-weight: 700; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.06);"
+                            onclick="window.handleOpenPenaltyModal('${item.id}', '${item.nome.replace(/'/g, "\\'")}', '${item.uf}', ${item.ajustePontos}, '${(item.ajusteMotivo || '').replace(/'/g, "\\'")}')"
+                            title="Ajustar pontuação ou registrar penalidade de regulamento">
+                      ${hasAdj ? '⚖️ Editar Penalidade' : '⚖️ Ajustar Pontos'}
+                    </button>
+                  </td>
+                ` : ''}
               </tr>
-            `).join('')}
+            `;
+            }).join('')}
           </tbody>
         </table>
       </div>
