@@ -842,117 +842,114 @@ export function getMatchDisputeInfo(game) {
   return null;
 }
 
-// Renderizador da Árvore de Jogos
+// Determina a qual quadrante o confronto pertence: 'left' (1º Quadrante), 'center' (Finais), 'right' (2º Quadrante)
+function getMatchQuadrantCategory(game) {
+  if (!game) return 'left';
+  const code = game.code || '';
+  if (code === 'C31' || code === 'C32') return 'center';
+  if (code === 'R5_FINAL' || code === 'R5_7LUGAR') return 'center';
+  if (code === 'R9_FINAL' || code === 'R9_11LUGAR' || code === 'R13_FINAL' || code === 'R13_15LUGAR') return 'center';
+  if (code === 'R17_FINAL' || code === 'R17_19LUGAR' || code === 'R21_FINAL' || code === 'R21_23LUGAR') return 'center';
+  if (code === 'R25_FINAL') return 'center';
+
+  // Chave Principal (32 linhas)
+  const m1 = code.match(/^C([1-9]|1[0-6])$/);
+  if (m1) return parseInt(m1[1], 10) <= 8 ? 'left' : 'right';
+
+  const m2 = code.match(/^C(1[7-9]|2[0-4])$/);
+  if (m2) return parseInt(m2[1], 10) <= 20 ? 'left' : 'right';
+
+  const m3 = code.match(/^C(2[5-8])$/);
+  if (m3) return parseInt(m3[1], 10) <= 26 ? 'left' : 'right';
+
+  if (code === 'C29') return 'left';
+  if (code === 'C30') return 'right';
+
+  // Chaves reversas
+  if (code === 'R5_SEMI_1') return 'left';
+  if (code === 'R5_SEMI_2') return 'right';
+
+  if (code === 'R9_1' || code === 'R9_2' || code === 'R9_SEMI_1' || code === 'R13_SEMI_1') return 'left';
+  if (code === 'R9_3' || code === 'R9_4' || code === 'R9_SEMI_2' || code === 'R13_SEMI_2') return 'right';
+
+  if (code === 'R17_1' || code === 'R17_2' || code === 'R17_Q1' || code === 'R17_Q2' || code === 'R17_SEMI_1' || code === 'R21_SEMI_1') return 'left';
+  if (code === 'R17_3' || code === 'R17_4' || code === 'R17_Q3' || code === 'R17_Q4' || code === 'R17_SEMI_2' || code === 'R21_SEMI_2') return 'right';
+
+  if (code === 'R25_Q1' || code === 'R25_SEMI_1') return 'left';
+  if (code === 'R25_Q2' || code === 'R25_SEMI_2') return 'right';
+
+  return 'left';
+}
+
+// Renderizador da Árvore de Jogos em Dois Quadrantes (1º Quadrante Esquerda, Centro Finais, 2º Quadrante Direita)
 function renderTreeBracket(games, subtab) {
   const tournament = store.getTournament() || {};
 
-  // Agrupa jogos por fase
-  const phasesMap = new Map();
-  games.forEach(g => {
-    let faseKey = g.fase;
-    // Normaliza fase para que a Disputa de 3º e 4º (C32) fique sempre na mesma coluna da Final (abaixo da final C31)
-    if (['Grande Final (1º e 2º)', 'Disputa 3º Lugar', 'Finais'].includes(g.fase) || g.code === 'C31' || g.code === 'C32') {
-      faseKey = 'Finais';
-    } else if (['Semifinal', 'Semifinais'].includes(g.fase) || g.code === 'C29' || g.code === 'C30') {
-      faseKey = 'Semifinais';
-    } else if (subtab === 'reversa_25_27' || (g.code && g.code.startsWith('R25_'))) {
-      if (g.code.startsWith('R25_Q')) faseKey = 'Quartas de Final (25º-27º)';
-      else if (g.code.startsWith('R25_SEMI')) faseKey = 'Semifinais (25º-27º)';
-      else if (g.code === 'R25_FINAL') faseKey = 'Final (25º e 26º Lugar)';
-    } else if (subtab === 'reversa_17_24' || subtab === 'reversa_17_27') {
-      if (g.code.startsWith('R17_') && !g.code.includes('_Q') && !g.code.includes('_SEMI') && !g.code.includes('_FINAL') && !g.code.includes('_19')) {
-        faseKey = '1ª Rodada (17º-24º)';
-      } else if (g.code.startsWith('R17_Q')) {
-        faseKey = 'Quartas de Final (17º-24º)';
-      } else if (g.code.includes('_SEMI')) {
-        faseKey = 'Semifinais (17º-24º)';
-      } else if (g.code.includes('_FINAL') || g.code.includes('_19LUGAR') || g.code.includes('_23LUGAR')) {
-        faseKey = 'Finais (17º ao 24º)';
-      }
-    }
+  // Separa os jogos nos dois quadrantes e no centro de finais
+  const leftGames = [];
+  const centerGames = [];
+  const rightGames = [];
 
-    if (!phasesMap.has(faseKey)) {
-      phasesMap.set(faseKey, []);
-    }
-    phasesMap.get(faseKey).push(g);
+  games.forEach(g => {
+    const quad = getMatchQuadrantCategory(g);
+    if (quad === 'left') leftGames.push(g);
+    else if (quad === 'center') centerGames.push(g);
+    else rightGames.push(g);
   });
 
-  // Garante ordenação das Semifinais na Chave Principal: Semifinal A (C29) no topo e Semifinal B (C30) abaixo
-  if (phasesMap.has('Semifinais')) {
-    phasesMap.get('Semifinais').sort((a, b) => {
-      if (a.code === 'C29') return -1;
-      if (b.code === 'C29') return 1;
-      if (a.code === 'C30') return 1;
-      if (b.code === 'C30') return -1;
-      return (a.code || '').localeCompare(b.code || '');
-    });
-  }
-  if (phasesMap.has('Semifinal')) {
-    phasesMap.get('Semifinal').sort((a, b) => {
-      if (a.code === 'C29') return -1;
-      if (b.code === 'C29') return 1;
-      if (a.code === 'C30') return 1;
-      if (b.code === 'C30') return -1;
-      return (a.code || '').localeCompare(b.code || '');
-    });
-  }
+  // Função interna para agrupar e ordenar jogos por fase
+  const groupPhases = (gameList) => {
+    const phasesMap = new Map();
+    gameList.forEach(g => {
+      let faseKey = g.fase;
+      if (['Grande Final (1º e 2º)', 'Disputa 3º Lugar', 'Finais'].includes(g.fase) || g.code === 'C31' || g.code === 'C32') {
+        faseKey = 'Finais';
+      } else if (['Semifinal', 'Semifinais'].includes(g.fase) || g.code === 'C29' || g.code === 'C30') {
+        faseKey = 'Semifinais';
+      } else if (subtab === 'reversa_25_27' || (g.code && g.code.startsWith('R25_'))) {
+        if (g.code.startsWith('R25_Q')) faseKey = 'Quartas de Final (25º-27º)';
+        else if (g.code.startsWith('R25_SEMI')) faseKey = 'Semifinais (25º-27º)';
+        else if (g.code === 'R25_FINAL') faseKey = 'Final (25º e 26º Lugar)';
+      } else if (subtab === 'reversa_17_24' || subtab === 'reversa_17_27') {
+        if (g.code.startsWith('R17_') && !g.code.includes('_Q') && !g.code.includes('_SEMI') && !g.code.includes('_FINAL') && !g.code.includes('_19')) {
+          faseKey = '1ª Rodada (17º-24º)';
+        } else if (g.code.startsWith('R17_Q')) {
+          faseKey = 'Quartas de Final (17º-24º)';
+        } else if (g.code.includes('_SEMI')) {
+          faseKey = 'Semifinais (17º-24º)';
+        } else if (g.code.includes('_FINAL') || g.code.includes('_19LUGAR') || g.code.includes('_23LUGAR')) {
+          faseKey = 'Finais (17º ao 24º)';
+        }
+      }
 
-  // Garante ordenação das Finais na Chave Principal: Grande Final (C31) no topo e Disputa de 3º e 4º (C32) abaixo
-  if (phasesMap.has('Finais')) {
-    phasesMap.get('Finais').sort((a, b) => {
-      if (a.code === 'C31') return -1;
-      if (b.code === 'C31') return 1;
-      if (a.code === 'C32') return 1;
-      if (b.code === 'C32') return -1;
-      return 0;
+      if (!phasesMap.has(faseKey)) {
+        phasesMap.set(faseKey, []);
+      }
+      phasesMap.get(faseKey).push(g);
     });
-  }
 
-  // Garante ordenação das Finais de 5º ao 8º: R5_FINAL (5º) no topo e R5_7LUGAR (7º) abaixo
-  if (phasesMap.has('Finais (5º-8º)')) {
-    phasesMap.get('Finais (5º-8º)').sort((a, b) => {
-      if (a.code === 'R5_FINAL') return -1;
-      if (b.code === 'R5_FINAL') return 1;
-      return 0;
+    // Ordenação interna das partidas por código
+    phasesMap.forEach((pGames) => {
+      pGames.sort((a, b) => {
+        const numA = parseInt((a.code || '').replace(/\D/g, ''), 10) || 0;
+        const numB = parseInt((b.code || '').replace(/\D/g, ''), 10) || 0;
+        if (numA !== numB) return numA - numB;
+        return (a.code || '').localeCompare(b.code || '');
+      });
     });
-  }
 
-  // Garante ordenação das Semifinais e Finais de 9º ao 16º
-  if (phasesMap.has('Semifinais (9º-16º)')) {
-    const orderSemi = ['R9_SEMI_1', 'R9_SEMI_2', 'R13_SEMI_1', 'R13_SEMI_2'];
-    phasesMap.get('Semifinais (9º-16º)').sort((a, b) => {
-      return orderSemi.indexOf(a.code) - orderSemi.indexOf(b.code);
-    });
-  }
+    return phasesMap;
+  };
 
-  if (phasesMap.has('Finais (9º-16º)')) {
-    const orderFinals = ['R9_FINAL', 'R9_11LUGAR', 'R13_FINAL', 'R13_15LUGAR'];
-    phasesMap.get('Finais (9º-16º)').sort((a, b) => {
-      return orderFinals.indexOf(a.code) - orderFinals.indexOf(b.code);
-    });
-  }
+  const leftPhases = groupPhases(leftGames);
+  const centerPhases = groupPhases(centerGames);
+  const rightPhases = groupPhases(rightGames);
 
-  // Garante ordenação das Semifinais e Finais de 17º ao 24º
-  if (phasesMap.has('Semifinais (17º-24º)')) {
-    const orderSemi = ['R17_SEMI_1', 'R17_SEMI_2', 'R21_SEMI_1', 'R21_SEMI_2'];
-    phasesMap.get('Semifinais (17º-24º)').sort((a, b) => {
-      return orderSemi.indexOf(a.code) - orderSemi.indexOf(b.code);
-    });
-  }
-
-  if (phasesMap.has('Finais (17º ao 24º)')) {
-    const orderFinals = ['R17_FINAL', 'R17_19LUGAR', 'R21_FINAL', 'R21_23LUGAR'];
-    phasesMap.get('Finais (17º ao 24º)').sort((a, b) => {
-      return orderFinals.indexOf(a.code) - orderFinals.indexOf(b.code);
-    });
-  }
-
-  // Ordena as colunas de fases na sequência cronológica do torneio
-  const PHASE_ORDER = [
+  const PHASE_CHRONO_ORDER = [
     '1ª Fase',
-    'Oitavas de Final',
     '1ª Rodada (17º-24º)',
     '1ª Rodada (17º-27º)',
+    'Oitavas de Final',
     'Quartas de Final',
     'Quartas de Final (9º-16º)',
     'Quartas de Final (17º-24º)',
@@ -973,34 +970,124 @@ function renderTreeBracket(games, subtab) {
     'Final (25º e 26º Lugar)'
   ];
 
-  const sortedEntries = Array.from(phasesMap.entries()).sort(([a], [b]) => {
-    const idxA = PHASE_ORDER.indexOf(a);
-    const idxB = PHASE_ORDER.indexOf(b);
+  // 1º Quadrante (Esquerda): progride cronologicamente da esquerda para o centro
+  const sortedLeftEntries = Array.from(leftPhases.entries()).sort(([a], [b]) => {
+    const idxA = PHASE_CHRONO_ORDER.indexOf(a);
+    const idxB = PHASE_CHRONO_ORDER.indexOf(b);
     if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-    if (idxA !== -1) return -1;
-    if (idxB !== -1) return 1;
-    return a.localeCompare(b);
+    return (idxA !== -1) ? -1 : 1;
   });
+
+  // Centro (Finais): C31 no topo, C32 abaixo
+  const sortedCenterEntries = Array.from(centerPhases.entries());
+  sortedCenterEntries.forEach(([, pGames]) => {
+    pGames.sort((a, b) => {
+      if (a.code === 'C31') return -1;
+      if (b.code === 'C31') return 1;
+      if (a.code === 'C32') return 1;
+      if (b.code === 'C32') return -1;
+      return 0;
+    });
+  });
+
+  // 2º Quadrante (Direita): espelhado, da Semifinal para a 1ª Fase na extrema direita
+  const sortedRightEntries = Array.from(rightPhases.entries()).sort(([a], [b]) => {
+    const idxA = PHASE_CHRONO_ORDER.indexOf(a);
+    const idxB = PHASE_CHRONO_ORDER.indexOf(b);
+    if (idxA !== -1 && idxB !== -1) return idxB - idxA; // Inverso para convergir ao centro!
+    return (idxB !== -1) ? -1 : 1;
+  });
+
+  const renderColumn = (faseName, phaseGames, quadrantType) => {
+    const colDispute = getColumnDisputeBadge(faseName);
+    const isLeft = quadrantType === 'left';
+    const isCenter = quadrantType === 'center';
+    const isRight = quadrantType === 'right';
+
+    let quadrantBadge = '';
+    let colBorder = '1px solid rgba(255, 255, 255, 0.12)';
+    let headerBg = 'rgba(255, 255, 255, 0.05)';
+
+    if (isLeft) {
+      colBorder = '1.5px solid rgba(2, 128, 144, 0.55)';
+      headerBg = 'linear-gradient(180deg, rgba(2, 128, 144, 0.35) 0%, rgba(2, 128, 144, 0.08) 100%)';
+      quadrantBadge = `<span style="background: #028090; color: #ffffff; font-size: 0.65rem; font-weight: 800; padding: 2px 7px; border-radius: 4px; display: inline-block; margin-bottom: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.2);">1º QUADRANTE • ESQUERDA</span>`;
+    } else if (isCenter) {
+      colBorder = '2px solid #f59e0b';
+      headerBg = 'linear-gradient(180deg, rgba(245, 158, 11, 0.35) 0%, rgba(245, 158, 11, 0.1) 100%)';
+      quadrantBadge = `<span style="background: #d97706; color: #ffffff; font-size: 0.68rem; font-weight: 800; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-bottom: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.25);">🏆 DECISÃO & PÓDIO CBT</span>`;
+    } else if (isRight) {
+      colBorder = '1.5px solid rgba(3, 105, 161, 0.55)';
+      headerBg = 'linear-gradient(180deg, rgba(3, 105, 161, 0.35) 0%, rgba(3, 105, 161, 0.08) 100%)';
+      quadrantBadge = `<span style="background: #0369a1; color: #ffffff; font-size: 0.65rem; font-weight: 800; padding: 2px 7px; border-radius: 4px; display: inline-block; margin-bottom: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.2);">2º QUADRANTE • DIREITA</span>`;
+    }
+
+    return `
+      <div class="bracket-round-column ${isCenter ? 'is-center-finals' : (isLeft ? 'is-quadrant-left' : 'is-quadrant-right')}" style="border: ${colBorder}; border-radius: 8px; background: rgba(15, 23, 42, 0.45); padding: 0.6rem 0.5rem; display: flex; flex-direction: column;">
+        <div class="round-header" style="background: ${headerBg}; padding: 0.45rem 0.5rem; border-radius: 6px; margin-bottom: 0.85rem; border-bottom: 1.5px solid rgba(255, 255, 255, 0.15); text-align: center;">
+          ${quadrantBadge}
+          <div class="round-title" style="font-size: 0.95rem; font-weight: 800; color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,0.5);">${faseName}</div>
+          ${colDispute ? `<div class="round-dispute-pill" style="margin-top: 3px;">${colDispute}</div>` : ''}
+          <div class="round-subtitle" style="font-size: 0.72rem; color: #cbd5e1; font-weight: 600; margin-top: 2px;">${phaseGames.length} ${phaseGames.length === 1 ? 'confronto' : 'confrontos'}</div>
+        </div>
+
+        <div class="round-matches-list" style="display: flex; flex-direction: column; gap: 0.65rem; flex: 1;">
+          ${phaseGames.map(game => renderMatchCard(game)).join('')}
+        </div>
+      </div>
+    `;
+  };
 
   return `
     <div class="bracket-tree-container">
-      <div class="bracket-rounds-wrapper">
-        ${sortedEntries.map(([faseName, phaseGames]) => {
-          const colDispute = getColumnDisputeBadge(faseName);
-          return `
-          <div class="bracket-round-column">
-            <div class="round-header">
-              <div class="round-title">${faseName}</div>
-              ${colDispute ? `<div class="round-dispute-pill">${colDispute}</div>` : ''}
-              <div class="round-subtitle">${phaseGames.length} ${phaseGames.length === 1 ? 'confronto' : 'confrontos'}</div>
-            </div>
-
-            <div class="round-matches-list">
-              ${phaseGames.map(game => renderMatchCard(game)).join('')}
+      <!-- BARRA DE IDENTIFICAÇÃO DOS DOIS QUADRANTES -->
+      <div class="quadrants-header-bar" style="display: flex; align-items: stretch; justify-content: space-between; gap: 0.75rem; margin-bottom: 1.25rem; background: rgba(11, 40, 48, 0.85); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 8px; padding: 0.75rem 1rem; box-shadow: 0 4px 16px rgba(0,0,0,0.35); flex-wrap: wrap;">
+        <!-- 1º QUADRANTE (LADO ESQUERDO) -->
+        <div style="flex: 1; min-width: 280px; background: linear-gradient(135deg, rgba(2, 128, 144, 0.35) 0%, rgba(2, 128, 144, 0.12) 100%); border: 1.5px solid #028090; border-radius: 6px; padding: 0.6rem 0.85rem; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
+          <div style="display: flex; align-items: center; gap: 0.6rem;">
+            <span style="font-size: 1.3rem;">🏷️</span>
+            <div>
+              <strong style="color: #ffffff; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.04em; font-family: var(--font-display);">1º Quadrante — Lado Esquerdo</strong>
+              <div style="font-size: 0.72rem; color: #a5f3fc; font-weight: 600;">Chave Superior • Linhas 1 a 16 (Confrontos C1 a C8 • Oitavas C17-C20 • Semi 1)</div>
             </div>
           </div>
-        `;
-        }).join('')}
+          <span style="background: #028090; color: #ffffff; font-size: 0.7rem; font-weight: 800; padding: 3px 8px; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.2);">QUADRANTE 1</span>
+        </div>
+
+        ${sortedCenterEntries.length > 0 ? `
+          <!-- CENTRO (FINAIS & PÓDIO) -->
+          <div style="flex: 0 0 auto; min-width: 240px; background: linear-gradient(135deg, rgba(245, 158, 11, 0.35) 0%, rgba(217, 119, 6, 0.15) 100%); border: 1.5px solid #f59e0b; border-radius: 6px; padding: 0.6rem 1rem; display: flex; align-items: center; justify-content: center; gap: 0.6rem; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.25);">
+            <span style="font-size: 1.4rem;">🏆</span>
+            <div style="text-align: center;">
+              <strong style="color: #fef08a; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.04em; font-family: var(--font-display);">Decisão & Pódio CBT</strong>
+              <div style="font-size: 0.72rem; color: #fde68a; font-weight: 700;">Grande Final & Disputa de Medalhas</div>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- 2º QUADRANTE (LADO DIREITO) -->
+        <div style="flex: 1; min-width: 280px; background: linear-gradient(135deg, rgba(3, 105, 161, 0.35) 0%, rgba(3, 105, 161, 0.12) 100%); border: 1.5px solid #0369a1; border-radius: 6px; padding: 0.6rem 0.85rem; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
+          <span style="background: #0369a1; color: #ffffff; font-size: 0.7rem; font-weight: 800; padding: 3px 8px; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.2);">QUADRANTE 2</span>
+          <div style="display: flex; align-items: center; gap: 0.6rem; text-align: right;">
+            <div>
+              <strong style="color: #ffffff; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.04em; font-family: var(--font-display);">2º Quadrante — Lado Direito</strong>
+              <div style="font-size: 0.72rem; color: #bae6fd; font-weight: 600;">Chave Inferior • Linhas 17 a 32 (Confrontos C9 a C16 • Oitavas C21-C24 • Semi 2)</div>
+            </div>
+            <span style="font-size: 1.3rem;">🏷️</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- WRAPPER COM TODAS AS COLUNAS ALINHADAS EM DOIS QUADRANTES -->
+      <div class="bracket-rounds-wrapper" style="display: inline-flex; gap: 1.15rem; width: max-content; min-width: 100%; padding: 0 0.5rem; align-items: stretch;">
+        <!-- COLUNAS DO 1º QUADRANTE (LADO ESQUERDO) -->
+        ${sortedLeftEntries.map(([faseName, pGames]) => renderColumn(faseName, pGames, 'left')).join('')}
+
+        <!-- COLUNA CENTRAL (FINAIS E DISPUTA DE MEDALHAS) -->
+        ${sortedCenterEntries.map(([faseName, pGames]) => renderColumn(faseName, pGames, 'center')).join('')}
+
+        <!-- COLUNAS DO 2º QUADRANTE (LADO DIREITO) -->
+        ${sortedRightEntries.map(([faseName, pGames]) => renderColumn(faseName, pGames, 'right')).join('')}
       </div>
     </div>
   `;

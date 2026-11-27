@@ -33,31 +33,57 @@ export function initRankingView() {
     }
   };
 
-  window.handleOpenPenaltyModal = (fedId, fedNome, fedUf, currentAdj = 0, currentMotivo = '') => {
+  window.handleOpenPenaltyModal = (fedId, fedNome, fedUf, currentTotal = 0, rawCatPoints = 0, currentAdj = 0, currentMotivo = '') => {
     if (!window.auth || typeof window.auth.isAdmin !== 'function' || !window.auth.isAdmin()) {
-      toast.show({ title: 'Acesso Restrito', message: 'Apenas administradores podem ajustar pontuação ou registrar penalidades.', type: 'warning' });
+      toast.show({ title: 'Acesso Restrito', message: 'Apenas administradores podem alterar pontuações ou registrar penalidades.', type: 'warning' });
       return;
     }
     const promptVal = prompt(
-      `Ajuste de Pontos / Penalidade — ${fedNome} (${fedUf})\n\nInforme a quantidade de pontos a adicionar ou deduzir:\n- Para penalização/perda de pontos, digite número negativo (ex: -5 ou -10)\n- Para bônus, digite positivo (ex: 5)\n- Digite 0 para remover qualquer ajuste existente`,
-      currentAdj || '0'
+      `Alterar Pontuação no Ranking Geral — ${fedNome} (${fedUf})\n\n` +
+      `• Pontos obtidos nas categorias: ${rawCatPoints} pts\n` +
+      `• Ajuste / Penalidade atual: ${currentAdj > 0 ? '+' : ''}${currentAdj} pts\n` +
+      `• PONTUAÇÃO TOTAL ATUAL: ${currentTotal} pts\n\n` +
+      `Digite a NOVA PONTUAÇÃO TOTAL desejada para este estado (ex: ${currentTotal - 5}):\n` +
+      `(Ou para aplicar penalidade direta, digite com sinal de menos, ex: -5)`,
+      String(currentTotal)
     );
     if (promptVal === null) return;
-    const num = parseFloat(String(promptVal).replace(',', '.'));
-    if (isNaN(num)) {
-      toast.show({ title: 'Valor Inválido', message: 'Digite um número válido de pontos.', type: 'error' });
-      return;
+    const cleanStr = String(promptVal).trim().replace(',', '.');
+    if (!cleanStr) return;
+
+    let targetTotal = currentTotal;
+    let diff = 0;
+
+    if (cleanStr.startsWith('-') || cleanStr.startsWith('+')) {
+      // Ajuste relativo (ex: -5 ou +10)
+      diff = parseFloat(cleanStr);
+      if (isNaN(diff)) {
+        toast.show({ title: 'Valor Inválido', message: 'Digite um número válido de pontos.', type: 'error' });
+        return;
+      }
+      targetTotal = rawCatPoints + diff;
+    } else {
+      // Nova pontuação total informada diretamente
+      targetTotal = parseFloat(cleanStr);
+      if (isNaN(targetTotal)) {
+        toast.show({ title: 'Valor Inválido', message: 'Digite um número válido de pontos.', type: 'error' });
+        return;
+      }
+      diff = targetTotal - rawCatPoints;
     }
 
     let motivo = currentMotivo || '';
-    if (num !== 0) {
-      motivo = prompt('Justificativa / Motivo da penalização ou ajuste:', currentMotivo || 'Penalização regulamentar') || 'Penalização regulamentar';
+    if (diff !== 0) {
+      motivo = prompt(
+        `Informe o motivo ou justificativa da alteração de pontuação para ${fedNome}:\n(Ex: Penalização disciplinar regulamentar, Correção de cômputo, Desconto CBT)`,
+        currentMotivo || (diff < 0 ? `Penalização de ${Math.abs(diff)} pts` : `Ajuste de +${diff} pts`)
+      ) || (diff < 0 ? `Penalização regulamentar (-${Math.abs(diff)} pts)` : `Ajuste de pontuação (+${diff} pts)`);
     }
 
-    store.setFederationAdjustment(fedId, num, motivo);
+    store.setFederationAdjustment(fedId, diff, motivo);
     toast.show({
-      title: num < 0 ? 'Penalização Registrada' : (num > 0 ? 'Pontos Concedidos' : 'Ajuste Removido'),
-      message: `${fedNome}: ${num > 0 ? '+' : ''}${num} pts (${motivo || 'Sem justificativa'})`,
+      title: 'Pontuação Atualizada',
+      message: `${fedNome}: Novo Total = ${targetTotal} pts (${diff !== 0 ? (diff > 0 ? '+' : '') + diff + ' pts de ajuste' : 'Pontuação original'})`,
       type: 'success'
     });
     renderRanking();
@@ -83,6 +109,7 @@ export function getRankedData(col = sortColumn, asc = sortAscending) {
       imagem: f.imagem || `assets/federations/${f.id}.jpg`,
       ajustePontos: adj.pontos || 0,
       ajusteMotivo: adj.motivo || '',
+      pontosCategorias: 0,
       total: adj.pontos || 0
     };
     categories.forEach(cat => {
@@ -102,6 +129,7 @@ export function getRankedData(col = sortColumn, asc = sortAscending) {
     placements.forEach(p => {
       if (scoreMatrix[p.equipe_id]) {
         scoreMatrix[p.equipe_id][cat.id] = p.pontos;
+        scoreMatrix[p.equipe_id].pontosCategorias += p.pontos;
         scoreMatrix[p.equipe_id].total += p.pontos;
         scoreMatrix[p.equipe_id][`fase_${cat.id}`] = p.faseAtual || `${p.colocacao}º Lugar`;
       }
@@ -174,8 +202,10 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
             <span style="font-family: var(--font-display); font-size: 1.25rem; font-weight: 800; color: var(--accent-dark-blue);">${top2.nome} (${top2.uf})</span>
           ` : '-'}
         </div>
-        <div style="font-size: 1.8rem; font-weight: 800; color: var(--primary); margin-top: 0.5rem;">
+        <div style="font-size: 1.8rem; font-weight: 800; color: var(--primary); margin-top: 0.5rem; ${window.auth?.isAdmin() ? 'cursor: pointer;' : ''}"
+             ${window.auth?.isAdmin() && top2 ? `onclick="window.handleOpenPenaltyModal('${top2.id}', '${top2.nome.replace(/'/g, "\\'")}', '${top2.uf}', ${top2.total}, ${top2.pontosCategorias}, ${top2.ajustePontos}, '${(top2.ajusteMotivo || '').replace(/'/g, "\\'")}')" title="Clique para alterar a pontuação de ${top2.nome}"` : ''}>
           ${top2 ? top2.total : 0} <span style="font-size: 0.85rem; color: var(--text-muted);">pontos</span>
+          ${window.auth?.isAdmin() && top2 ? `<span style="font-size: 0.85rem; color: #028090; margin-left: 4px;">✏️</span>` : ''}
         </div>
       </div>
 
@@ -189,8 +219,10 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
             <span style="font-family: var(--font-display); font-size: 1.45rem; font-weight: 800; color: #0b1a30;">${top1.nome} (${top1.uf})</span>
           ` : '-'}
         </div>
-        <div style="font-size: 2.2rem; font-weight: 800; color: #d97706; margin-top: 0.5rem;">
+        <div style="font-size: 2.2rem; font-weight: 800; color: #d97706; margin-top: 0.5rem; ${window.auth?.isAdmin() ? 'cursor: pointer;' : ''}"
+             ${window.auth?.isAdmin() && top1 ? `onclick="window.handleOpenPenaltyModal('${top1.id}', '${top1.nome.replace(/'/g, "\\'")}', '${top1.uf}', ${top1.total}, ${top1.pontosCategorias}, ${top1.ajustePontos}, '${(top1.ajusteMotivo || '').replace(/'/g, "\\'")}')" title="Clique para alterar a pontuação do Campeão"` : ''}>
           ${top1 ? top1.total : 0} <span style="font-size: 0.9rem; color: var(--text-muted);">pontos</span>
+          ${window.auth?.isAdmin() && top1 ? `<span style="font-size: 0.95rem; color: #b45309; margin-left: 4px;">✏️</span>` : ''}
         </div>
       </div>
 
@@ -204,8 +236,10 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
             <span style="font-family: var(--font-display); font-size: 1.25rem; font-weight: 800; color: var(--accent-dark-blue);">${top3.nome} (${top3.uf})</span>
           ` : '-'}
         </div>
-        <div style="font-size: 1.8rem; font-weight: 800; color: var(--primary); margin-top: 0.5rem;">
+        <div style="font-size: 1.8rem; font-weight: 800; color: var(--primary); margin-top: 0.5rem; ${window.auth?.isAdmin() ? 'cursor: pointer;' : ''}"
+             ${window.auth?.isAdmin() && top3 ? `onclick="window.handleOpenPenaltyModal('${top3.id}', '${top3.nome.replace(/'/g, "\\'")}', '${top3.uf}', ${top3.total}, ${top3.pontosCategorias}, ${top3.ajustePontos}, '${(top3.ajusteMotivo || '').replace(/'/g, "\\'")}')" title="Clique para alterar a pontuação de ${top3.nome}"` : ''}>
           ${top3 ? top3.total : 0} <span style="font-size: 0.85rem; color: var(--text-muted);">pontos</span>
+          ${window.auth?.isAdmin() && top3 ? `<span style="font-size: 0.85rem; color: #028090; margin-left: 4px;">✏️</span>` : ''}
         </div>
       </div>
     </div>
@@ -250,8 +284,8 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
                 TOTAL ${currentSortCol === 'total' ? (currentSortAsc ? '▲' : '▼') : '↕'}
               </th>
               ${window.auth && typeof window.auth.isAdmin === 'function' && window.auth.isAdmin() ? `
-                <th style="text-align: center; width: 110px; background: #fff1f2; color: #be123c;">
-                  Penalidades / Ajustes
+                <th style="text-align: center; width: 140px; background: #e0f2fe; color: #0369a1; font-weight: 800;">
+                  Alterar Pontuação
                 </th>
               ` : ''}
             </tr>
@@ -315,8 +349,13 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
                     </td>
                   `;
                 }).join('')}
-                <td style="text-align: center; vertical-align: middle; background: rgba(2, 128, 144, 0.08); font-weight: 900; font-size: 1.25rem; color: var(--accent-dark-blue);">
-                  ${item.total} <span style="font-size: 0.75rem; color: var(--primary); font-weight: 700;">${item.total === 1 ? 'pt' : 'pts'}</span>
+                <td style="text-align: center; vertical-align: middle; background: rgba(2, 128, 144, 0.08); font-weight: 900; font-size: 1.25rem; color: var(--accent-dark-blue); ${isAdmin ? 'cursor: pointer;' : ''}"
+                    ${isAdmin ? `onclick="window.handleOpenPenaltyModal('${item.id}', '${item.nome.replace(/'/g, "\\'")}', '${item.uf}', ${item.total}, ${item.pontosCategorias}, ${item.ajustePontos}, '${(item.ajusteMotivo || '').replace(/'/g, "\\'")}')" title="Clique para alterar a pontuação deste estado"` : ''}>
+                  <div style="display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
+                    <span>${item.total}</span>
+                    <span style="font-size: 0.75rem; color: var(--primary); font-weight: 700;">${item.total === 1 ? 'pt' : 'pts'}</span>
+                    ${isAdmin ? '<span style="font-size: 0.8rem; color: #028090; margin-left: 2px;" title="Editar pontuação">✏️</span>' : ''}
+                  </div>
                   ${hasAdj ? `
                     <div style="font-size: 0.68rem; font-weight: 800; color: ${item.ajustePontos < 0 ? '#dc2626' : '#16a34a'};" title="${item.ajusteMotivo || ''}">
                       (${item.ajustePontos > 0 ? '+' : ''}${item.ajustePontos} penalidade/ajuste)
@@ -325,10 +364,10 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
                 </td>
                 ${isAdmin ? `
                   <td style="text-align: center; vertical-align: middle;">
-                    <button class="btn btn-sm" style="font-size: 0.72rem; padding: 0.2rem 0.5rem; background: #ffffff; border: 1.5px solid ${hasAdj ? '#f87171' : '#cbd5e1'}; color: ${hasAdj ? '#dc2626' : '#475569'}; border-radius: 4px; font-weight: 700; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.06);"
-                            onclick="window.handleOpenPenaltyModal('${item.id}', '${item.nome.replace(/'/g, "\\'")}', '${item.uf}', ${item.ajustePontos}, '${(item.ajusteMotivo || '').replace(/'/g, "\\'")}')"
-                            title="Ajustar pontuação ou registrar penalidade de regulamento">
-                      ${hasAdj ? '⚖️ Editar Penalidade' : '⚖️ Ajustar Pontos'}
+                    <button class="btn btn-sm" style="font-size: 0.75rem; padding: 0.25rem 0.65rem; background: #028090; border: 1.5px solid #028090; color: #ffffff; border-radius: 4px; font-weight: 800; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,0.15); display: inline-flex; align-items: center; gap: 4px;"
+                            onclick="window.handleOpenPenaltyModal('${item.id}', '${item.nome.replace(/'/g, "\\'")}', '${item.uf}', ${item.total}, ${item.pontosCategorias}, ${item.ajustePontos}, '${(item.ajusteMotivo || '').replace(/'/g, "\\'")}')"
+                            title="Alterar pontuação deste estado ou aplicar penalidade">
+                      ✏️ Alterar Pontos
                     </button>
                   </td>
                 ` : ''}

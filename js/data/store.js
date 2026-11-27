@@ -537,6 +537,18 @@ class AppStore {
     return this.state.pointAdjustments;
   }
 
+  setFederationTotalPoints(fedId, targetTotalPoints, rawCategoryPoints = 0, motivo = '') {
+    const target = parseFloat(targetTotalPoints);
+    if (isNaN(target)) return this.getFederationAdjustments();
+    const raw = parseFloat(rawCategoryPoints) || 0;
+    const diff = target - raw;
+    return this.setFederationAdjustment(
+      fedId,
+      diff,
+      motivo || (diff < 0 ? `Penalização de ${Math.abs(diff)} pts (Total: ${target} pts)` : (diff > 0 ? `Ajuste de +${diff} pts (Total: ${target} pts)` : 'Pontuação original mantida'))
+    );
+  }
+
   getCategoryParticipatingFeds(categoryId) {
     if (!this.state.categoryParticipants) {
       this.state.categoryParticipants = {};
