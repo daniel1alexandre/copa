@@ -258,7 +258,7 @@ export function initBracketView() {
     }
   };
 
-  // Função para permitir clicar e arrastar com o mouse para navegar horizontalmente pela chave
+  // Função para permitir clicar e arrastar com o mouse para navegar em qualquer direção (360° pan horizontal e vertical)
   window.initBracketDragScroll = () => {
     const container = document.getElementById('bracketTreeContainer');
     if (!container) return;
@@ -268,10 +268,10 @@ export function initBracketView() {
     }
 
     let isDown = false;
-    let startX = 0;
-    let startY = 0;
-    let scrollLeft = 0;
-    let scrollTop = 0;
+    let lastClientX = 0;
+    let lastClientY = 0;
+    let totalMovedX = 0;
+    let totalMovedY = 0;
     let hasMoved = false;
 
     const onMouseDown = (e) => {
@@ -287,25 +287,42 @@ export function initBracketView() {
 
       isDown = true;
       hasMoved = false;
+      totalMovedX = 0;
+      totalMovedY = 0;
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
       container.classList.add('is-dragging');
-      startX = e.pageX - container.offsetLeft;
-      startY = e.pageY - container.offsetTop;
-      scrollLeft = container.scrollLeft;
-      scrollTop = container.scrollTop;
     };
 
     const onMouseMove = (e) => {
       if (!isDown) return;
-      const x = e.pageX - container.offsetLeft;
-      const y = e.pageY - container.offsetTop;
-      const walkX = (x - startX) * 1.5;
-      const walkY = (y - startY) * 1.5;
 
-      if (Math.abs(walkX) > 4 || Math.abs(walkY) > 4) {
+      const deltaX = e.clientX - lastClientX;
+      const deltaY = e.clientY - lastClientY;
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
+
+      totalMovedX += Math.abs(deltaX);
+      totalMovedY += Math.abs(deltaY);
+
+      if (totalMovedX > 3 || totalMovedY > 3) {
         hasMoved = true;
         e.preventDefault();
-        container.scrollLeft = scrollLeft - walkX;
-        container.scrollTop = scrollTop - walkY;
+
+        // ROLAGEM HORIZONTAL (esquerda e direita)
+        container.scrollLeft -= deltaX * 1.35;
+
+        // ROLAGEM VERTICAL (cima e baixo)
+        const canScrollContainerY = container.scrollHeight > container.clientHeight;
+        if (canScrollContainerY) {
+          const prevTop = container.scrollTop;
+          container.scrollTop -= deltaY * 1.35;
+          if (container.scrollTop === prevTop) {
+            window.scrollBy({ top: -deltaY * 1.25, left: 0, behavior: 'instant' });
+          }
+        } else {
+          window.scrollBy({ top: -deltaY * 1.35, left: 0, behavior: 'instant' });
+        }
       }
     };
 
@@ -325,7 +342,7 @@ export function initBracketView() {
     };
 
     container.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mousemove', onMouseMove, { passive: false });
     window.addEventListener('mouseup', onMouseUp);
     container.addEventListener('click', onClickCapture, true);
 
@@ -486,8 +503,8 @@ export function renderBracket() {
       </div>
 
       <div class="bracket-controls-right" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-        <span style="font-size: 0.75rem; color: #a5f3fc; font-weight: 700; background: rgba(2, 128, 144, 0.25); border: 1px solid rgba(2, 128, 144, 0.45); padding: 0.35rem 0.65rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.35rem;" title="Clique e arraste com o mouse em qualquer parte da chave para navegar para os lados">
-          🖐️ Clique e arraste para o lado
+        <span style="font-size: 0.75rem; color: #a5f3fc; font-weight: 700; background: rgba(2, 128, 144, 0.25); border: 1px solid rgba(2, 128, 144, 0.45); padding: 0.35rem 0.65rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.35rem;" title="Clique e arraste com o mouse em qualquer parte da chave para navegar livremente em qualquer direção (horizontal e vertical)">
+          🖐️ Clique e arraste para qualquer direção
         </span>
         ${isAdmin ? `
           <button class="btn btn-outline btn-sm" style="color: #ea580c; border-color: #fdba74; background: #fff7ed; font-weight: 700; height: 32px;" onclick="window.handleClearCurrentCategoryMatchups()" title="Limpa todos os confrontos desta categoria para montagem manual">

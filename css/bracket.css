@@ -982,10 +982,11 @@
    em qualquer resolução de tela.
    ============================================================ */
 .bracket-tree-container {
-  overflow-x: auto !important;
+  overflow: auto !important;
   cursor: grab;
   user-select: none;
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
   scrollbar-width: thin;
   scrollbar-color: rgba(2, 128, 144, 0.7) rgba(11, 40, 48, 0.4);
 }
@@ -997,6 +998,7 @@
 }
 
 .bracket-tree-container::-webkit-scrollbar {
+  width: 8px;
   height: 8px;
 }
 
@@ -1032,7 +1034,7 @@
 }
 
 .bracket-tree-container.fit-to-screen {
-  overflow-x: auto !important;
+  overflow: auto !important;
   width: 100% !important;
   padding: 0.65rem 0.35rem !important;
   box-sizing: border-box !important;
