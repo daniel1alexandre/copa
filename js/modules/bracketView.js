@@ -258,6 +258,85 @@ export function initBracketView() {
     }
   };
 
+  // Função para permitir clicar e arrastar com o mouse para navegar horizontalmente pela chave
+  window.initBracketDragScroll = () => {
+    const container = document.getElementById('bracketTreeContainer');
+    if (!container) return;
+
+    if (container._dragCleanup) {
+      container._dragCleanup();
+    }
+
+    let isDown = false;
+    let startX = 0;
+    let startY = 0;
+    let scrollLeft = 0;
+    let scrollTop = 0;
+    let hasMoved = false;
+
+    const onMouseDown = (e) => {
+      // Apenas botão principal (esquerdo) do mouse
+      if (e.button !== 0) return;
+
+      // Não inicia arraste se clicou em elementos interativos
+      const tag = e.target.tagName ? e.target.tagName.toLowerCase() : '';
+      if (['input', 'select', 'button', 'a', 'label', 'textarea'].includes(tag)) return;
+      if (e.target.closest && e.target.closest('input, select, button, a, .qatar-pill-score-wrap, .qatar-btn-edit-match, .qatar-reset-btn')) {
+        return;
+      }
+
+      isDown = true;
+      hasMoved = false;
+      container.classList.add('is-dragging');
+      startX = e.pageX - container.offsetLeft;
+      startY = e.pageY - container.offsetTop;
+      scrollLeft = container.scrollLeft;
+      scrollTop = container.scrollTop;
+    };
+
+    const onMouseMove = (e) => {
+      if (!isDown) return;
+      const x = e.pageX - container.offsetLeft;
+      const y = e.pageY - container.offsetTop;
+      const walkX = (x - startX) * 1.5;
+      const walkY = (y - startY) * 1.5;
+
+      if (Math.abs(walkX) > 4 || Math.abs(walkY) > 4) {
+        hasMoved = true;
+        e.preventDefault();
+        container.scrollLeft = scrollLeft - walkX;
+        container.scrollTop = scrollTop - walkY;
+      }
+    };
+
+    const onMouseUp = () => {
+      if (isDown) {
+        isDown = false;
+        container.classList.remove('is-dragging');
+      }
+    };
+
+    const onClickCapture = (e) => {
+      if (hasMoved) {
+        e.preventDefault();
+        e.stopPropagation();
+        hasMoved = false;
+      }
+    };
+
+    container.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    container.addEventListener('click', onClickCapture, true);
+
+    container._dragCleanup = () => {
+      container.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      container.removeEventListener('click', onClickCapture, true);
+    };
+  };
+
   if (!window._bracketResizeBound) {
     window._bracketResizeBound = true;
     window.addEventListener('resize', () => {
@@ -406,7 +485,10 @@ export function renderBracket() {
         </span>
       </div>
 
-      <div class="bracket-controls-right" style="display: flex; align-items: center; gap: 0.5rem;">
+      <div class="bracket-controls-right" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+        <span style="font-size: 0.75rem; color: #a5f3fc; font-weight: 700; background: rgba(2, 128, 144, 0.25); border: 1px solid rgba(2, 128, 144, 0.45); padding: 0.35rem 0.65rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.35rem;" title="Clique e arraste com o mouse em qualquer parte da chave para navegar para os lados">
+          🖐️ Clique e arraste para o lado
+        </span>
         ${isAdmin ? `
           <button class="btn btn-outline btn-sm" style="color: #ea580c; border-color: #fdba74; background: #fff7ed; font-weight: 700; height: 32px;" onclick="window.handleClearCurrentCategoryMatchups()" title="Limpa todos os confrontos desta categoria para montagem manual">
             🧹 Limpar Confrontos
@@ -557,9 +639,12 @@ export function renderBracket() {
     </div>
   `;
 
-  if (bracketFitScreen && currentViewMode === 'tree') {
+  if (currentViewMode === 'tree') {
     setTimeout(() => {
-      if (typeof window.autoFitBracketToScreen === 'function') {
+      if (typeof window.initBracketDragScroll === 'function') {
+        window.initBracketDragScroll();
+      }
+      if (bracketFitScreen && typeof window.autoFitBracketToScreen === 'function') {
         window.autoFitBracketToScreen();
       }
     }, 50);
@@ -1356,9 +1441,12 @@ function renderMatchCard(game, quadrantType = 'left') {
               <input type="number" 
                      min="0" 
                      max="99" 
+                     inputmode="numeric"
+                     autocomplete="off"
                      class="qatar-team-score-input ${isWinner ? 'is-winner' : ''}" 
                      value="${(scoreVal !== '' && scoreVal != null) ? scoreVal : ''}" 
                      placeholder="0" 
+                     onmousedown="event.stopPropagation()"
                      onclick="event.stopPropagation()" 
                      oninput="event.stopPropagation()" 
                      onchange="window.handleTeamScoreChange('${game.code}', '${game.categoria_id}', '${slot}', this.value)" 

@@ -977,11 +977,62 @@
 
 /* ============================================================
    MODO: TUDO EM UMA TELA (CHAVEAMENTO DOS DOIS QUADRANTES)
-   Elimina a rolagem horizontal e comprime proporcionalmente
-   para que 1º Quadrante, Finais e 2º Quadrante caibam 100% na tela.
+   Permite rolagem e drag horizontal com compressão proporcional
+   para que 1º Quadrante, Finais e 2º Quadrante sejam navegáveis
+   em qualquer resolução de tela.
    ============================================================ */
+.bracket-tree-container {
+  overflow-x: auto !important;
+  cursor: grab;
+  user-select: none;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(2, 128, 144, 0.7) rgba(11, 40, 48, 0.4);
+}
+
+.bracket-tree-container.is-dragging {
+  cursor: grabbing !important;
+  cursor: -webkit-grabbing !important;
+  user-select: none !important;
+}
+
+.bracket-tree-container::-webkit-scrollbar {
+  height: 8px;
+}
+
+.bracket-tree-container::-webkit-scrollbar-track {
+  background: rgba(11, 40, 48, 0.4);
+  border-radius: 4px;
+}
+
+.bracket-tree-container::-webkit-scrollbar-thumb {
+  background: rgba(2, 128, 144, 0.7);
+  border-radius: 4px;
+}
+
+.bracket-tree-container::-webkit-scrollbar-thumb:hover {
+  background: #028090;
+}
+
+.bracket-tree-container input,
+.bracket-tree-container select,
+.bracket-tree-container button,
+.bracket-tree-container a {
+  user-select: auto;
+}
+
+.bracket-tree-container button,
+.bracket-tree-container select,
+.bracket-tree-container .qatar-team-pill {
+  cursor: pointer;
+}
+
+.bracket-tree-container input {
+  cursor: text;
+}
+
 .bracket-tree-container.fit-to-screen {
-  overflow-x: hidden !important;
+  overflow-x: auto !important;
   width: 100% !important;
   padding: 0.65rem 0.35rem !important;
   box-sizing: border-box !important;
@@ -1383,6 +1434,24 @@
   padding: 0;
   transition: all 0.15s ease;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  -moz-appearance: textfield !important;
+  appearance: textfield !important;
+}
+
+/* Remover setas de seleção de números (spin buttons) de todos os inputs de resultado */
+.qatar-team-score-input::-webkit-outer-spin-button,
+.qatar-team-score-input::-webkit-inner-spin-button,
+input[type="number"].qatar-team-score-input::-webkit-outer-spin-button,
+input[type="number"].qatar-team-score-input::-webkit-inner-spin-button,
+.score-input::-webkit-outer-spin-button,
+.score-input::-webkit-inner-spin-button,
+.qatar-score-input::-webkit-outer-spin-button,
+.qatar-score-input::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none !important;
+  margin: 0 !important;
+  display: none !important;
 }
 
 .qatar-team-score-input:focus {

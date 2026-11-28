@@ -311,13 +311,13 @@ export function renderCategoryView() {
     <div style="background: linear-gradient(135deg, #091b2c 0%, #004b57 60%, #028090 100%); border-radius: var(--radius-lg); padding: 1.5rem; color: white; margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; box-shadow: var(--shadow-md);">
       <div>
         <div style="display: inline-flex; align-items: center; gap: 0.5rem; background: rgba(255, 183, 3, 0.2); color: #ffb703; padding: 0.25rem 0.75rem; border-radius: var(--radius-full); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 0.5rem;">
-          🎾 Configuração de Categorias e Pontuações CBT
+          🎾 Configuração de Categorias e Participantes
         </div>
         <h2 style="font-family: var(--font-display); font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em;">
-          Gestão de Categorias, Participantes e Confrontos
+          Gestão de Categorias e Participantes
         </h2>
         <p style="color: rgba(255, 255, 255, 0.85); font-size: 0.95rem; margin-top: 0.25rem;">
-          Defina as federações estaduais participantes, consulte as pontuações CBT oficiais e monte os confrontos selecionando os estados manualmente.
+          Defina as federações estaduais participantes e gerencie as configurações do torneio.
         </p>
       </div>
 
@@ -436,111 +436,8 @@ export function renderCategoryView() {
         <span style="font-size: 1.25rem;">💡</span>
         <span>
           <strong>Regra Oficial do Chaveamento:</strong> A chave possui 32 posições. 
-          Para <strong>${totalPart} estados participantes</strong>, são ${realMatches} confrontos na 1ª fase e ${numByes} vagas de avanço para as Oitavas de Final. 
-          As pontuações CBT dos estados estão calculadas abaixo como referência técnica, <strong>sem inserção automática de BYE</strong>, permitindo que a comissão técnica monte os confrontos selecionando os estados manualmente.
+          Para <strong>${totalPart} estados participantes</strong>, são ${realMatches} confrontos na 1ª fase e ${numByes} vagas de avanço para as Oitavas de Final.
         </span>
-      </div>
-    </div>
-
-    <!-- SEÇÃO: CÁLCULO DAS PONTUAÇÕES CBT DOS ESTADOS -->
-    <div class="card" style="margin-bottom: 1.5rem; border: 2px solid #028090; background: #ffffff;">
-      <div class="card-header" style="background: linear-gradient(135deg, #f0fdfa 0%, #ecfdf5 100%); border-bottom: 1px solid #99f6e4; padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
-        <div>
-          <div style="display: inline-flex; align-items: center; gap: 0.4rem; background: #028090; color: white; padding: 0.2rem 0.6rem; border-radius: var(--radius-full); font-size: 0.72rem; font-weight: 800; text-transform: uppercase;">
-            📊 Apuração Oficial CBT
-          </div>
-          <h3 style="font-family: var(--font-display); font-size: 1.25rem; font-weight: 800; color: #004b57; margin-top: 0.35rem;">
-            Cálculo dos Estados com Pontuações CBT — ${currentCat.nome}
-          </h3>
-          <p style="color: #0f766e; font-size: 0.85rem; margin-top: 0.2rem;">
-            Pontuação oficial calculada pela soma dos rankings dos 2 melhores atletas femininos e 2 melhores masculinos de cada federação.
-          </p>
-        </div>
-
-        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-          <button class="btn btn-primary btn-sm" onclick="window.openConfigureFirstRoundModal('${currentCat.id}')" style="font-weight: 700; font-size: 0.85rem; padding: 0.5rem 1rem; display: flex; align-items: center; gap: 0.4rem; box-shadow: var(--shadow-sm);">
-            ⚔️ Definir Confrontos Manualmente
-          </button>
-        </div>
-      </div>
-
-      <div style="padding: 1.25rem;">
-        <!-- AVISO OFICIAL: NÃO INSERIDO COMO BYE -->
-        <div style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: var(--radius-md); padding: 0.9rem 1.15rem; font-size: 0.85rem; color: #92400e; margin-bottom: 1.25rem; display: flex; align-items: flex-start; gap: 0.75rem;">
-          <span style="font-size: 1.35rem; line-height: 1;">📌</span>
-          <div>
-            <strong style="color: #78350f;">Regra Oficial dos Confrontos:</strong>
-            Os estados abaixo possuem as pontuações CBT calculadas oficialmente para consulta e referência técnica, 
-            <strong>mas eles não são inseridos na categoria como BYE</strong>. É permitido colocar os confrontos selecionando os estados manualmente na 1ª Rodada.
-          </div>
-        </div>
-
-        <!-- TABELA DE PONTUAÇÕES CBT -->
-        <div style="overflow-x: auto;">
-          <table class="table" style="width: 100%; border-collapse: collapse; font-size: 0.88rem;">
-            <thead>
-              <tr style="background: #f8fafc; border-bottom: 2px solid #e2e8f0; text-align: left;">
-                <th style="padding: 0.65rem 0.75rem; font-weight: 800; color: #004b57; width: 50px;">Pos</th>
-                <th style="padding: 0.65rem 0.75rem; font-weight: 800; color: #004b57;">Estado / Federação</th>
-                <th style="padding: 0.65rem 0.75rem; font-weight: 800; color: #004b57; text-align: center;">Pontuação CBT (Soma)</th>
-                <th style="padding: 0.65rem 0.75rem; font-weight: 800; color: #004b57;">Top Atletas Femininos (2 Melhores)</th>
-                <th style="padding: 0.65rem 0.75rem; font-weight: 800; color: #004b57;">Top Atletas Masculinos (2 Melhores)</th>
-                <th style="padding: 0.65rem 0.75rem; font-weight: 800; color: #004b57; text-align: center;">Status Pré-requisitos</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${(() => {
-                const rankedList = store.calculateCategorySeeds(currentCat.id);
-                const participatingRanked = rankedList.filter(item => participatingIds.has(item.id));
-                return participatingRanked.map((item, idx) => {
-                  const hasPoints = item.somaRankings !== null;
-                  return `
-                    <tr style="border-bottom: 1px solid #f1f5f9; ${hasPoints ? 'background: #ffffff;' : 'background: #fafafa; opacity: 0.85;'}">
-                      <td style="padding: 0.65rem 0.75rem; font-weight: 800; color: ${idx < 6 ? '#028090' : '#64748b'};">
-                        ${idx + 1}º
-                      </td>
-                      <td style="padding: 0.65rem 0.75rem;">
-                        <div style="display: flex; align-items: center; gap: 0.5rem;">
-                          <img src="assets/federations/${item.id}.jpg" alt="${item.uf}" onerror="if (!this.dataset.triedPng) { this.dataset.triedPng = '1'; this.src='assets/federations/${item.id}.png'; } else if (!this.dataset.triedSvg) { this.dataset.triedSvg = '1'; this.src='assets/federations/${item.id}.svg'; } else { this.onerror=null; this.src='assets/logo.jpg'; }" style="width: 28px; height: 20px; border-radius: 3px; object-fit: contain; box-shadow: 0 1px 3px rgba(0,0,0,0.15); background: #ffffff; padding: 1px;">
-                          <strong style="color: #0f172a;">${item.nome}</strong>
-                          <span style="font-size: 0.75rem; color: #64748b; font-weight: 700;">(${item.uf})</span>
-                        </div>
-                      </td>
-                      <td style="padding: 0.65rem 0.75rem; text-align: center;">
-                        ${hasPoints ? `
-                          <span style="background: #f0fdfa; border: 1.5px solid #99f6e4; color: #0f766e; font-weight: 800; font-size: 0.85rem; padding: 0.2rem 0.65rem; border-radius: 4px;">
-                            ${item.somaRankings} pts
-                          </span>
-                        ` : `
-                          <span style="color: #94a3b8; font-size: 0.78rem; font-weight: 600;">Sem soma válida</span>
-                        `}
-                      </td>
-                      <td style="padding: 0.65rem 0.75rem; font-size: 0.8rem; color: #334155;">
-                        ${item.fem1 ? `<span>1ª: ${item.fem1.nome} ${item.fem1.ranking ? `(#${item.fem1.ranking})` : ''}</span>` : '<span style="color:#94a3b8;">-</span>'}<br>
-                        ${item.fem2 ? `<span>2ª: ${item.fem2.nome} ${item.fem2.ranking ? `(#${item.fem2.ranking})` : ''}</span>` : '<span style="color:#94a3b8;">-</span>'}
-                      </td>
-                      <td style="padding: 0.65rem 0.75rem; font-size: 0.8rem; color: #334155;">
-                        ${item.masc1 ? `<span>1º: ${item.masc1.nome} ${item.masc1.ranking ? `(#${item.masc1.ranking})` : ''}</span>` : '<span style="color:#94a3b8;">-</span>'}<br>
-                        ${item.masc2 ? `<span>2º: ${item.masc2.nome} ${item.masc2.ranking ? `(#${item.masc2.ranking})` : ''}</span>` : '<span style="color:#94a3b8;">-</span>'}
-                      </td>
-                      <td style="padding: 0.65rem 0.75rem; text-align: center;">
-                        ${item.isComplete ? `
-                          <span style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 0.15rem 0.5rem; border-radius: 4px; font-weight: 700; font-size: 0.75rem;">
-                            ✅ Completo (2F + 2M)
-                          </span>
-                        ` : `
-                          <span style="background: #f1f5f9; color: #64748b; padding: 0.15rem 0.5rem; border-radius: 4px; font-weight: 600; font-size: 0.75rem;">
-                            Incompleto (${item.femRankedCount}F, ${item.mascRankedCount}M)
-                          </span>
-                        `}
-                      </td>
-                    </tr>
-                  `;
-                }).join('');
-              })()}
-            </tbody>
-          </table>
-        </div>
       </div>
     </div>
 
