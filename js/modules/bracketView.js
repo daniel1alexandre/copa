@@ -640,6 +640,9 @@ export function renderBracket() {
   `;
 
   if (currentViewMode === 'tree') {
+    if (typeof window.initBracketDragScroll === 'function') {
+      window.initBracketDragScroll();
+    }
     setTimeout(() => {
       if (typeof window.initBracketDragScroll === 'function') {
         window.initBracketDragScroll();
