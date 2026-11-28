@@ -1085,17 +1085,41 @@ function renderTreeBracket(games, subtab) {
       quadrantBadge = `<span style="background: #0369a1; color: #ffffff; font-size: 0.65rem; font-weight: 800; padding: 2px 7px; border-radius: 4px; display: inline-block; margin-bottom: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.2);">2º QUADRANTE • DIREITA</span>`;
     }
 
+    let justifyStyle = 'space-between';
+    if (phaseGames.length === 1) {
+      justifyStyle = 'center';
+    } else if (phaseGames.length <= 4) {
+      justifyStyle = 'space-around';
+    }
+
+    const centerTrophyBanner = isCenter ? `
+      <div class="qatar-center-trophy-banner">
+        <div class="qatar-trophy-icon">🏆</div>
+        <div class="qatar-trophy-title">
+          Copa das Federações 2026
+        </div>
+        <div class="qatar-trophy-subtitle">
+          Campeonato Brasileiro de Beach Tennis CBT
+        </div>
+        <div class="qatar-final-badge">
+          ★ GRANDE FINAL ★
+        </div>
+      </div>
+    ` : '';
+
     return `
-      <div class="bracket-round-column ${isCenter ? 'is-center-finals' : (isLeft ? 'is-quadrant-left' : 'is-quadrant-right')}" style="border: ${colBorder}; border-radius: 8px; background: rgba(15, 23, 42, 0.45); padding: 0.6rem 0.5rem; display: flex; flex-direction: column;">
-        <div class="round-header" style="background: ${headerBg}; padding: 0.45rem 0.5rem; border-radius: 6px; margin-bottom: 0.85rem; border-bottom: 1.5px solid rgba(255, 255, 255, 0.15); text-align: center;">
+      <div class="bracket-round-column ${isCenter ? 'is-center-finals' : (isLeft ? 'is-quadrant-left' : 'is-quadrant-right')}" style="border: ${colBorder}; border-radius: 10px; background: rgba(15, 23, 42, 0.6); padding: 0.5rem 0.35rem; display: flex; flex-direction: column;">
+        <div class="round-header" style="background: ${headerBg}; padding: 0.35rem 0.45rem; border-radius: 6px; margin-bottom: 0.65rem; border-bottom: 1.5px solid rgba(255, 255, 255, 0.15); text-align: center;">
           ${quadrantBadge}
-          <div class="round-title" style="font-size: 0.95rem; font-weight: 800; color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,0.5);">${faseName}</div>
-          ${colDispute ? `<div class="round-dispute-pill" style="margin-top: 3px;">${colDispute}</div>` : ''}
-          <div class="round-subtitle" style="font-size: 0.72rem; color: #cbd5e1; font-weight: 600; margin-top: 2px;">${phaseGames.length} ${phaseGames.length === 1 ? 'confronto' : 'confrontos'}</div>
+          <div class="round-title" style="font-size: 0.9rem; font-weight: 800; color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,0.5);">${faseName}</div>
+          ${colDispute ? `<div class="round-dispute-pill" style="margin-top: 2px;">${colDispute}</div>` : ''}
+          <div class="round-subtitle" style="font-size: 0.68rem; color: #cbd5e1; font-weight: 600; margin-top: 2px;">${phaseGames.length} ${phaseGames.length === 1 ? 'confronto' : 'confrontos'}</div>
         </div>
 
-        <div class="round-matches-list" style="display: flex; flex-direction: column; gap: 0.65rem; flex: 1;">
-          ${phaseGames.map(game => renderMatchCard(game)).join('')}
+        ${centerTrophyBanner}
+
+        <div class="round-matches-list" style="display: flex; flex-direction: column; justify-content: ${justifyStyle}; gap: 0.55rem; flex: 1;">
+          ${phaseGames.map(game => renderMatchCard(game, quadrantType)).join('')}
         </div>
       </div>
     `;
@@ -1205,10 +1229,11 @@ function renderTeamLineupBar(game, slot, team, isSlotBye) {
   `;
 }
 
-function renderMatchCard(game) {
+function renderMatchCard(game, quadrantType = 'left') {
   const isAdmin = Boolean(window.auth && typeof window.auth.isAdmin === 'function' && window.auth.isAdmin());
   const isBye = Boolean(game.is_bye);
   const isFirstRound = game.fase === '1ª Fase';
+  const isCenter = quadrantType === 'center' || game.code === 'C31' || game.code === 'C32';
 
   const s = typeof store !== 'undefined' ? store : (window.store ? window.store : null);
   const feds = s ? s.getFederations() : [];
@@ -1234,196 +1259,9 @@ function renderMatchCard(game) {
 
   const winnerFedId = (typeof winnerId === 'string' ? winnerId : '').toLowerCase();
   const winnerTeam = isWinnerA ? game.lado_a : (isWinnerB ? game.lado_b : feds.find(f => f.id === winnerFedId));
-  const winnerImg = (winnerFedId && winnerFedId !== 'bye') ? `assets/federations/${winnerFedId}.jpg` : '';
 
   const slotAIsBye = game.bye_slot === 'A' || isSlotVagaLivre(allGames, game, 'A') || (isBye && !game.lado_a);
   const slotBIsBye = game.bye_slot === 'B' || isSlotVagaLivre(allGames, game, 'B') || (isBye && !game.lado_b);
-
-  const getFedsOptions = (selectedId) => {
-    let opts = '<option value="">-- Em Aberto --</option>';
-    opts += '<option value="BYE" ' + (selectedId === 'BYE' ? 'selected' : '') + '>⏩ BYE</option>';
-    feds.forEach(f => {
-      opts += `<option value="${f.id}" ${selectedId === f.id ? 'selected' : ''}>${f.nome} (${f.uf})</option>`;
-    });
-    return opts;
-  };
-
-  const getTeamName = (team, isTeamBye, slot) => {
-    const lineBadge = getMatchSlotLineBadge(game, slot);
-    if (isTeamBye || (game.bye_slot === slot && !team)) {
-      const advancing = slot === 'A' ? (game.lado_b || game.lado_a) : (game.lado_a || game.lado_b);
-      const advFedId = (advancing?.id || '').toLowerCase();
-      const advImg = (advFedId && advFedId !== 'bye') ? `assets/federations/${advFedId}.jpg` : '';
-
-      return `
-        <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; min-width: 0;">
-          <div style="display: flex; align-items: center;">
-            ${lineBadge}
-            <span style="color: #047857; font-weight: 800; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 4px;">
-              ⏩ BYE
-            </span>
-          </div>
-          ${advImg ? `
-            <div style="display: inline-flex; align-items: center; gap: 5px; background: #ecfdf5; border: 1.5px solid #86efac; padding: 2px 7px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);" title="Avança de BYE: ${advancing.nome} (${advancing.uf})">
-              <span style="font-size: 0.65rem; font-weight: 800; color: #047857;">Avança:</span>
-              <img src="${advImg}" alt="${advancing.uf}" onerror="if (!this.dataset.triedPng) { this.dataset.triedPng = '1'; this.src='assets/federations/${advFedId}.png'; } else if (!this.dataset.triedSvg) { this.dataset.triedSvg = '1'; this.src='assets/federations/${advFedId}.svg'; } else { this.onerror=null; this.src='assets/logo.jpg'; }" style="width: 32px; height: 24px; border-radius: 3px; object-fit: contain; box-shadow: 0 1px 2px rgba(0,0,0,0.2); background: #ffffff; padding: 1px;">
-              <strong style="font-size: 0.82rem; color: #166534;">${getStateName(advancing)}</strong>
-            </div>
-          ` : ''}
-        </div>
-      `;
-    }
-    if (!team) {
-      if (isFirstRound) {
-        return `
-          <div style="display: flex; align-items: center; width: 100%;">
-            ${lineBadge}
-            <span style="color: #94a3b8; font-style: italic; font-size: 0.8rem; font-weight: 600;">-- Em Aberto (Linha disponível) --</span>
-          </div>
-        `;
-      }
-      let sourceStr = 'Aguardando...';
-      
-      // Encontrar jogos cuja proxima_fase ou proxima_fase_perdedor apontem para este game.code
-      const sourcesForWinner = allGames.filter(g => g.proxima_fase === game.code);
-      const sourcesForLoser = allGames.filter(g => g.proxima_fase_perdedor === game.code);
-      
-      // Combinar e determinar a origem
-      let matchGame = null;
-      let isFromLoser = false;
-      
-      if (sourcesForWinner.length > 0) {
-        matchGame = sourcesForWinner.find(g => g.proxima_fase_slot === slot);
-        if (!matchGame && !sourcesForWinner.some(g => g.proxima_fase_slot)) {
-          const idx = slot === 'A' ? 0 : 1;
-          matchGame = sourcesForWinner[idx];
-        }
-      } 
-      
-      if (!matchGame && sourcesForLoser.length > 0) {
-        matchGame = sourcesForLoser.find(g => g.proxima_fase_perdedor_slot === slot);
-        if (!matchGame && !sourcesForLoser.some(g => g.proxima_fase_perdedor_slot)) {
-          const idx = slot === 'A' ? 0 : 1;
-          matchGame = sourcesForLoser[idx];
-        }
-        if (matchGame) isFromLoser = true;
-      }
-
-      if (matchGame) {
-        if (matchGame.is_bye && (isFromLoser || (!matchGame.vencedor_id && !matchGame.lado_a && !matchGame.lado_b))) {
-          return `
-            <div style="display: flex; align-items: center; width: 100%;">
-              ${lineBadge}
-              <span style="color: #059669; font-weight: 800; font-size: 0.8rem;">⏩ BYE</span>
-            </div>
-          `;
-        }
-        sourceStr = `Aguardando ${isFromLoser ? 'Perd.' : 'Venc.'} ${matchGame.code}`;
-      }
-      
-      return `
-        <div style="display: flex; align-items: center; width: 100%;">
-          ${lineBadge}
-          <span style="color: #94a3b8; font-style: italic; font-size: 0.75rem; font-weight: 600;">${sourceStr}</span>
-        </div>
-      `;
-    }
-    
-    const byesList = s ? s.getCategoryByes(game.categoria_id) : [];
-    const byeRank = byesList.indexOf(team.id) + 1;
-    const seedText = byeRank > 0 ? `#${byeRank} BYE` : '';
-    const fedId = (team.id || '').toLowerCase();
-    const fedImg = `assets/federations/${fedId}.jpg`;
-    const stateName = getStateName(team);
-
-    return `
-      <div style="display: flex; align-items: center; gap: 0.55rem; width: 100%; min-width: 0;">
-        ${lineBadge}
-        <img src="${fedImg}" alt="${team.uf}" onerror="if (!this.dataset.triedPng) { this.dataset.triedPng = '1'; this.src='assets/federations/${fedId}.png'; } else if (!this.dataset.triedSvg) { this.dataset.triedSvg = '1'; this.src='assets/federations/${fedId}.svg'; } else { this.onerror=null; this.src='assets/logo.jpg'; }" style="width: 32px; height: 26px; border-radius: 3px; object-fit: contain; box-shadow: 0 1px 3px rgba(0,0,0,0.18); border: 1px solid rgba(0,0,0,0.1); flex-shrink: 0; background: #ffffff; padding: 1px;">
-        <span style="font-weight: 800; font-size: 0.92rem; color: #0f172a; white-space: normal; word-break: break-word; line-height: 1.25;" title="${team.nome} (${team.uf})">${stateName}</span>
-        ${seedText ? `<span style="font-size: 0.68rem; color: #047857; font-weight: 800; background: #dcfce7; border: 1px solid #86efac; padding: 0.15rem 0.35rem; border-radius: 3px; flex-shrink: 0; margin-left: auto;">${seedText}</span>` : ''}
-      </div>
-    `;
-  };
-
-  // Cores de Vencedor (Verde) e Perdedor (Vermelho) limpas
-  const bgA = isWinnerA ? '#dcfce7' : (isWinnerB ? '#fee2e2' : '#ffffff');
-  const borderA = isWinnerA ? '#166534' : (isWinnerB ? '#991b1b' : '#e2e8f0');
-  
-  const bgB = isWinnerB ? '#dcfce7' : (isWinnerA ? '#fee2e2' : '#ffffff');
-  const borderB = isWinnerB ? '#166534' : (isWinnerA ? '#991b1b' : '#e2e8f0');
-
-  const byeClassifiedTeam = (isBye || slotAIsBye || slotBIsBye) ? (game.lado_a || game.lado_b) : null;
-  const byeClassifiedFedId = (byeClassifiedTeam?.id || '').toLowerCase();
-  const byeClassifiedImg = (byeClassifiedFedId && byeClassifiedFedId !== 'bye') ? `assets/federations/${byeClassifiedFedId}.jpg` : '';
-
-  // Determina se o confronto é Semifinal ou Final para destaque visual premium e posições em disputa
-  // 1ª Fase, Oitavas de Final e Quartas de Final NUNCA recebem destaque visual (devem ter o card branco padrão da 1ª fase)
-  const isExcludedCard = 
-    isFirstRound ||
-    /oitavas/i.test(game.fase || '') || /oitavas/i.test(game.descricao || '') ||
-    /quartas/i.test(game.fase || '') || /quartas/i.test(game.descricao || '') ||
-    /^C(1[0-6]|[1-9])$/.test(game.code || '') ||
-    /^C(1[7-9]|2[0-4])$/.test(game.code || '') ||
-    /^C(2[5-8])$/.test(game.code || '') ||
-    /^R9_[1-4]$/.test(game.code || '') ||
-    /^R17_Q[1-4]$/.test(game.code || '') ||
-    /^R25_Q[1-4]$/.test(game.code || '');
-
-  const disputeInfo = isExcludedCard ? null : getMatchDisputeInfo(game);
-  const isFinalGold = disputeInfo?.type === 'final-gold';
-  const isFinalBronze = disputeInfo?.type === 'final-bronze';
-  const isPlacementFinal = disputeInfo?.type === 'final-placement';
-  const isSemi = disputeInfo?.type === 'semi';
-
-  let phaseCardClass = '';
-  let cardBg = '#ffffff';
-  let cardBorder = '1px solid #e2e8f0';
-  let cardShadow = '0 2px 4px rgba(0, 0, 0, 0.1)';
-  let headerBorderColor = '#f1f5f9';
-  let footerBorderColor = '#cbd5e1';
-  let codeTagBg = '#334155';
-  let phasePill = '';
-
-  if (!isExcludedCard && disputeInfo) {
-    if (isFinalGold) {
-      phaseCardClass = 'is-final-gold';
-      cardBg = 'linear-gradient(145deg, #fffdf0 0%, #fef3c7 45%, #fef9c3 100%)';
-      cardBorder = '2px solid #f59e0b';
-      cardShadow = '0 6px 20px rgba(245, 158, 11, 0.35)';
-      headerBorderColor = 'rgba(245, 158, 11, 0.35)';
-      footerBorderColor = 'rgba(245, 158, 11, 0.35)';
-      codeTagBg = 'linear-gradient(135deg, #d97706, #92400e)';
-      phasePill = `<span style="background: #fef08a; color: #854d0e; font-weight: 800; font-size: 0.68rem; padding: 0.12rem 0.45rem; border-radius: 4px; border: 1px solid #eab308; box-shadow: 0 1px 3px rgba(0,0,0,0.08); display: inline-flex; align-items: center; gap: 3px;">${disputeInfo.badge}</span>`;
-    } else if (isFinalBronze) {
-      phaseCardClass = 'is-final-bronze';
-      cardBg = 'linear-gradient(145deg, #fffaf5 0%, #fed7aa 45%, #ffedd5 100%)';
-      cardBorder = '1.5px solid #f97316';
-      cardShadow = '0 5px 16px rgba(249, 115, 22, 0.25)';
-      headerBorderColor = 'rgba(249, 115, 22, 0.3)';
-      footerBorderColor = 'rgba(249, 115, 22, 0.3)';
-      codeTagBg = 'linear-gradient(135deg, #c2410c, #7c2d12)';
-      phasePill = `<span style="background: #ffedd5; color: #9a3412; font-weight: 800; font-size: 0.68rem; padding: 0.12rem 0.45rem; border-radius: 4px; border: 1px solid #fdba74; display: inline-flex; align-items: center; gap: 3px;">${disputeInfo.badge}</span>`;
-    } else if (isPlacementFinal) {
-      phaseCardClass = 'is-final-placement';
-      cardBg = 'linear-gradient(145deg, #fefce8 0%, #fef08a 45%, #ffffff 100%)';
-      cardBorder = '1.5px solid #eab308';
-      cardShadow = '0 4px 14px rgba(234, 179, 8, 0.22)';
-      headerBorderColor = 'rgba(234, 179, 8, 0.3)';
-      footerBorderColor = 'rgba(234, 179, 8, 0.3)';
-      codeTagBg = 'linear-gradient(135deg, #ca8a04, #854d0e)';
-      phasePill = `<span style="background: #fef9c3; color: #713f12; font-weight: 800; font-size: 0.68rem; padding: 0.12rem 0.45rem; border-radius: 4px; border: 1px solid #facc15; display: inline-flex; align-items: center; gap: 3px;">${disputeInfo.badge}</span>`;
-    } else if (isSemi) {
-      phaseCardClass = 'is-semifinal';
-      cardBg = 'linear-gradient(145deg, #f0f9ff 0%, #e0f2fe 55%, #f8fafc 100%)';
-      cardBorder = '1.5px solid #38bdf8';
-      cardShadow = '0 4px 14px rgba(14, 165, 233, 0.22)';
-      headerBorderColor = 'rgba(56, 189, 248, 0.35)';
-      footerBorderColor = 'rgba(56, 189, 248, 0.35)';
-      codeTagBg = 'linear-gradient(135deg, #0284c7, #0369a1)';
-      phasePill = `<span style="background: #e0f2fe; color: #0369a1; font-weight: 800; font-size: 0.68rem; padding: 0.12rem 0.45rem; border-radius: 4px; border: 1px solid #7dd3fc; display: inline-flex; align-items: center; gap: 3px;">${disputeInfo.badge}</span>`;
-    }
-  }
 
   const fullMatchDesc = game.descricao || (
     game.code === 'C31' ? 'Grande Final (1º e 2º Lugar)' :
@@ -1431,269 +1269,152 @@ function renderMatchCard(game) {
     game.fase || 'Confronto'
   );
 
-  const courtName = game.quadra_id ? (s && typeof s.getCourtName === 'function' ? s.getCourtName(game.quadra_id) : game.quadra_id) : '';
-  const hasCourtOrTime = Boolean(courtName || game.horario);
-
   const statusBadgeHtml = isBye ? `
-    <span class="badge-status encerrado" style="font-size: 0.65rem; padding: 0.18rem 0.5rem; border-radius: 12px; font-weight: 800; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; white-space: nowrap;">
+    <span class="badge-status encerrado" style="font-size: 0.62rem; padding: 0.12rem 0.45rem; border-radius: 9999px; font-weight: 800; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; white-space: nowrap;">
       ⏩ BYE
     </span>
   ` : game.status === 'encerrado' ? `
-    <span class="badge-status encerrado" style="font-size: 0.65rem; padding: 0.18rem 0.5rem; border-radius: 12px; font-weight: 800; background: #dcfce7; color: #15803d; border: 1px solid #86efac; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+    <span class="badge-status encerrado" style="font-size: 0.62rem; padding: 0.12rem 0.45rem; border-radius: 9999px; font-weight: 800; background: #dcfce7; color: #15803d; border: 1px solid #86efac; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
       ✓ ENCERRADO
     </span>
   ` : game.status === 'em andamento' ? `
-    <span class="badge-status em_andamento" style="font-size: 0.65rem; padding: 0.18rem 0.5rem; border-radius: 12px; font-weight: 800; background: #e0f2fe; color: #0284c7; border: 1px solid #7dd3fc; white-space: nowrap;">
+    <span class="badge-status em_andamento" style="font-size: 0.62rem; padding: 0.12rem 0.45rem; border-radius: 9999px; font-weight: 800; background: #e0f2fe; color: #0284c7; border: 1px solid #7dd3fc; white-space: nowrap;">
       🔵 AO VIVO
     </span>
   ` : `
-    <span class="badge-status aguardando" style="font-size: 0.65rem; padding: 0.18rem 0.5rem; border-radius: 12px; font-weight: 800; background: #f8fafc; color: #64748b; border: 1px solid #cbd5e1; white-space: nowrap;">
+    <span class="badge-status aguardando" style="font-size: 0.62rem; padding: 0.12rem 0.45rem; border-radius: 9999px; font-weight: 800; background: rgba(255,255,255,0.12); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.2); white-space: nowrap;">
       AGUARDANDO
     </span>
   `;
 
-  const hasLineup = Boolean(
-    game.escalacao && (
-      (game.escalacao.feminino?.lado_a?.length > 0 || game.escalacao.feminino?.lado_b?.length > 0) ||
-      (game.escalacao.masculino?.lado_a?.length > 0 || game.escalacao.masculino?.lado_b?.length > 0)
-    )
-  );
+  // Renderizador de Pílula de Equipe estilo Qatar 2022 / 32 Equipes
+  const renderQatarTeamPill = (team, slot, isWinner, isLoser, isSlotBye) => {
+    const lineBadge = getMatchSlotLineBadge(game, slot);
+    const fedId = (team?.id || '').toLowerCase();
+    const fedImg = (fedId && fedId !== 'bye') ? `assets/federations/${fedId}.jpg` : '';
+    const stateName = getStateName(team);
+    const scoreVal = slot === 'A' ? (game.vitorias_a ?? '') : (game.vitorias_b ?? '');
+    const showScore = !isBye && (game.vitorias_a != null || game.vitorias_b != null || game.status === 'encerrado' || scoreVal !== '');
 
-  let lineupSummary = '';
-  if (hasLineup) {
-    const parts = [];
-    if (game.escalacao.feminino?.lado_a?.length || game.escalacao.feminino?.lado_b?.length) parts.push('Fem');
-    if (game.escalacao.masculino?.lado_a?.length || game.escalacao.masculino?.lado_b?.length) parts.push('Masc');
-    if (game.escalacao.mista?.lado_a?.length || game.escalacao.mista?.lado_b?.length) parts.push('Mista');
-    lineupSummary = parts.join(' • ');
-  }
+    let circleContent = '';
+    let pillClass = '';
+    let nameDisplay = '';
 
-  return `
-    <div class="bracket-match-card ${phaseCardClass} ${game.status === 'em andamento' ? 'is-live' : ''} ${game.status === 'encerrado' ? 'is-finished' : ''} ${isBye ? 'is-bye' : ''} ${isFirstRound ? 'is-first-round' : ''}" 
-         style="height: auto; width: 100%; box-sizing: border-box; padding: 0.6rem 0.75rem; border-radius: 8px; box-shadow: ${cardShadow}; border: ${cardBorder}; background: ${cardBg}; cursor: default; display: flex; flex-direction: column; position: relative; overflow: hidden;">
+    if (isSlotBye || (isBye && !team)) {
+      pillClass = 'is-bye';
+      circleContent = '<span style="font-size: 0.85rem; line-height: 1;">⏩</span>';
+      nameDisplay = '<span style="color: #6ee7b7; font-weight: 800;">BYE</span>';
+    } else if (team) {
+      if (isWinner) pillClass = 'is-winner';
+      else if (isLoser) pillClass = 'is-loser';
+      
+      circleContent = `
+        <img src="${fedImg}" alt="${team.uf || ''}" onerror="if (!this.dataset.triedPng) { this.dataset.triedPng = '1'; this.src='assets/federations/${fedId}.png'; } else if (!this.dataset.triedSvg) { this.dataset.triedSvg = '1'; this.src='assets/federations/${fedId}.svg'; } else { this.onerror=null; this.src='assets/logo.jpg'; }" />
+      `;
+      nameDisplay = `<span title="${team.nome || team.uf}">${stateName}</span>`;
+    } else {
+      circleContent = '<span style="font-size: 0.8rem; color: #94a3b8; line-height: 1;">❓</span>';
+      let sourceStr = 'Aguardando...';
+      const sourcesForWinner = allGames.filter(g => g.proxima_fase === game.code);
+      const sourcesForLoser = allGames.filter(g => g.proxima_fase_perdedor === game.code);
+      let matchGame = sourcesForWinner.find(g => g.proxima_fase_slot === slot) || sourcesForWinner[slot === 'A' ? 0 : 1] || sourcesForLoser.find(g => g.proxima_fase_perdedor_slot === slot) || sourcesForLoser[slot === 'A' ? 0 : 1];
+      if (matchGame) {
+        sourceStr = `Aguard. ${sourcesForLoser.includes(matchGame) ? 'Perd.' : 'Venc.'} ${matchGame.code}`;
+      } else if (isFirstRound) {
+        sourceStr = '-- Em Aberto --';
+      }
+      nameDisplay = `<span style="color: #94a3b8; font-style: italic; font-size: 0.72rem;">${sourceStr}</span>`;
+    }
 
-      <!-- CABEÇALHO DO CARD COM TODAS AS INFORMAÇÕES VISÍVEIS -->
-      <div class="match-card-header" style="margin-bottom: 0.45rem; border-bottom: 1px solid ${headerBorderColor}; padding-bottom: 0.4rem; display: flex; flex-direction: column; gap: 0.25rem;">
-        
-        <!-- Linha 1: Código, Título Completo e Badge de Status -->
-        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.45rem; width: 100%;">
-          <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; flex: 1; min-width: 0;">
-            <span class="match-code-tag" style="background: ${codeTagBg}; color: white; padding: 0.18rem 0.5rem; border-radius: 4px; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.02em; flex-shrink: 0;">
-              ${game.code}
-            </span>
-            <span style="font-size: 0.78rem; color: #1e293b; font-weight: 800; line-height: 1.25; word-break: break-word;" title="${fullMatchDesc}">
-              ${fullMatchDesc}
-            </span>
-          </div>
-
-          <div style="display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0;">
-            ${statusBadgeHtml}
-            ${isAdmin ? `
-              <button style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px; cursor: pointer; font-size: 0.75rem; padding: 0.15rem 0.35rem; box-shadow: 0 1px 2px rgba(0,0,0,0.06);" onclick="event.stopPropagation(); window.openChangeTeamSlotModal('${game.code}', '${game.categoria_id}')" title="Editar Confronto (Selecionar Estados)">✏️</button>
-            ` : ''}
+    return `
+      <div class="qatar-team-pill ${pillClass}"
+           ${isAdmin ? `onclick="window.openChangeTeamSlotModal('${game.code}', '${game.categoria_id}')" title="Clique para escolher os Estados deste confronto"` : `title="${team?.nome || 'Equipe'}"`}>
+        <div class="qatar-pill-circle">
+          ${circleContent}
+        </div>
+        <div class="qatar-pill-text-box">
+          <div style="display: flex; align-items: center; gap: 0.25rem;">
+            ${lineBadge}
+            <strong class="qatar-state-name">${nameDisplay}</strong>
           </div>
         </div>
-
-        <!-- Linha 2: Local/Horário e/ou Destino e Avanço -->
-        ${(hasCourtOrTime || game.proxima_fase || (game.status === 'encerrado' && winnerFedId)) ? `
-          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.2rem 0.5rem; font-size: 0.68rem; padding-top: 0.1rem; color: #64748b;">
-            ${hasCourtOrTime ? `
-              <span style="font-weight: 700; color: #0284c7; display: inline-flex; align-items: center; gap: 3px;" title="Local e Horário da Partida">
-                🏟️ ${courtName || 'Quadra'} ${game.horario ? `• ⏰ ${game.horario}` : ''}
-              </span>
-            ` : ''}
-
-            ${game.status === 'encerrado' ? `
-              <span style="font-weight: 700; color: #166534; display: inline-flex; align-items: center; gap: 3px; margin-left: auto;">
-                🏆 Avançou: <strong>${winnerTeam?.uf || (typeof winnerId === 'string' ? winnerId.toUpperCase() : '')}</strong>
-                ${game.proxima_fase ? `<span style="color: #64748b; font-weight: 600;">(p/ ${game.proxima_fase})</span>` : ''}
-              </span>
-            ` : (game.proxima_fase ? `
-              <span style="color: #64748b; font-weight: 600; margin-left: auto;" title="Próxima Fase do Vencedor">
-                Avança p/: <strong style="color: #0f172a;">${game.proxima_fase}</strong>
-                ${game.proxima_fase_perdedor ? `• Perd: <strong>${game.proxima_fase_perdedor}</strong>` : ''}
-              </span>
-            ` : '')}
+        ${showScore ? `
+          <div class="qatar-pill-score-badge ${isWinner ? 'is-winner' : ''}">
+            ${isWinner ? '👑 ' : ''}${scoreVal}
           </div>
         ` : ''}
       </div>
+    `;
+  };
 
-      <!-- BANNER DE POSIÇÃO EM DISPUTA (SEMIFINAIS E FINAIS) -->
-      ${disputeInfo ? `
-        <div class="match-dispute-banner ${disputeInfo.bannerClass}">
-          <div class="dispute-main">
-            <span class="dispute-target-badge">${disputeInfo.posDisputa}</span>
-            <span class="dispute-badge-pill">${disputeInfo.badge}</span>
-          </div>
-          <div class="dispute-rules">
-            <span>${disputeInfo.posLabel}</span>
-          </div>
-        </div>
-      ` : ''}
-
-      <!-- TIME A -->
-      <div class="match-team-row ${isWinnerA ? 'is-winner' : (isWinnerB ? 'is-loser' : '')}"
-           ${isAdmin ? `onclick="window.openChangeTeamSlotModal('${game.code}', '${game.categoria_id}')" title="💡 Clique para escolher os Estados deste confronto"` : `title="${game.lado_a?.nome || 'Equipe'}"`}
-           style="display: flex; justify-content: space-between; align-items: center; padding: 0.35rem 0.5rem; background: ${bgA}; border-radius: 4px; margin-bottom: 0.25rem; border: 1px solid ${borderA}; min-height: 36px; cursor: ${isAdmin ? 'pointer' : 'default'}; transition: all 0.15s ease;"
-           ${isAdmin ? `onmouseover="this.style.boxShadow='0 0 0 2px #028090'" onmouseout="this.style.boxShadow='none'"` : ''}>
-        <div class="match-team-info" style="flex: 1; min-width: 0; display: flex; align-items: center;">
-          ${getTeamName(game.lado_a, slotAIsBye, 'A')}
-        </div>
-        ${!isBye && (game.vitorias_a || game.vitorias_b || game.status === 'encerrado') ? `
-          <div class="match-team-score-badge" style="font-weight: 800; font-size: 0.85rem; color: ${isWinnerA ? '#166534' : (isWinnerB ? '#991b1b' : '#64748b')}; margin-left: 0.4rem; background: ${isWinnerA ? '#bbf7d0' : (isWinnerB ? '#fecaca' : '#f1f5f9')}; padding: 0.1rem 0.3rem; border-radius: 3px; min-width: 24px; text-align: center;">
-            ${game.vitorias_a || 0}
-          </div>
-        ` : ''}
-      </div>
-
-      <!-- CARD DE ESCALAÇÃO DO TIME A -->
-      ${renderTeamLineupBar(game, 'A', game.lado_a, slotAIsBye)}
-
-      <!-- TIME B -->
-      <div class="match-team-row ${isWinnerB ? 'is-winner' : (isWinnerA ? 'is-loser' : '')}"
-           ${isAdmin ? `onclick="window.openChangeTeamSlotModal('${game.code}', '${game.categoria_id}')" title="💡 Clique para escolher os Estados deste confronto"` : `title="${game.lado_b?.nome || 'Equipe'}"`}
-           style="display: flex; justify-content: space-between; align-items: center; padding: 0.35rem 0.5rem; background: ${bgB}; border-radius: 4px; margin-bottom: 0.25rem; border: 1px solid ${borderB}; min-height: 36px; cursor: ${isAdmin ? 'pointer' : 'default'}; transition: all 0.15s ease;"
-           ${isAdmin ? `onmouseover="this.style.boxShadow='0 0 0 2px #028090'" onmouseout="this.style.boxShadow='none'"` : ''}>
-        <div class="match-team-info" style="flex: 1; min-width: 0; display: flex; align-items: center;">
-          ${getTeamName(game.lado_b, slotBIsBye, 'B')}
-        </div>
-        ${!isBye && (game.vitorias_a || game.vitorias_b || game.status === 'encerrado') ? `
-          <div class="match-team-score-badge" style="font-weight: 800; font-size: 0.85rem; color: ${isWinnerB ? '#166534' : (isWinnerA ? '#991b1b' : '#64748b')}; margin-left: 0.4rem; background: ${isWinnerB ? '#bbf7d0' : (isWinnerA ? '#fecaca' : '#f1f5f9')}; padding: 0.1rem 0.3rem; border-radius: 3px; min-width: 24px; text-align: center;">
-            ${game.vitorias_b || 0}
-          </div>
-        ` : ''}
-      </div>
-
-      <!-- CARD DE ESCALAÇÃO DO TIME B -->
-      ${renderTeamLineupBar(game, 'B', game.lado_b, slotBIsBye)}
-
-      <!-- DETALHES DE SUBJOGOS (PLACAR) -->
-      <div class="match-footer-details" style="margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed ${footerBorderColor};">
-        ${isBye ? `
-          <div style="display: flex; align-items: center; justify-content: space-between; background: #ecfdf5; border: 1.5px solid #a7f3d0; padding: 0.4rem 0.65rem; border-radius: 6px;">
-            <div style="display: flex; flex-direction: column;">
-              <span style="font-size: 0.72rem; color: #047857; font-weight: 800;">⏩ CLASSIFICADO DE BYE</span>
-              <span style="font-size: 0.65rem; color: #065f46; font-weight: 600;">Avança direto para ${game.proxima_fase || 'próxima fase'}</span>
-            </div>
-            ${byeClassifiedImg ? `
-              <div style="display: flex; align-items: center; gap: 6px; background: #ffffff; padding: 2px 8px; border-radius: 4px; border: 1px solid #86efac; box-shadow: 0 1px 3px rgba(0,0,0,0.1);" title="Classificado: ${byeClassifiedTeam?.nome || ''}">
-                <img src="${byeClassifiedImg}" alt="${byeClassifiedTeam?.uf || ''}" onerror="if (!this.dataset.triedPng) { this.dataset.triedPng = '1'; this.src='assets/federations/${byeClassifiedFedId}.png'; } else if (!this.dataset.triedSvg) { this.dataset.triedSvg = '1'; this.src='assets/federations/${byeClassifiedFedId}.svg'; } else { this.onerror=null; this.src='assets/logo.jpg'; }" style="width: 44px; height: 34px; border-radius: 3px; object-fit: contain; box-shadow: 0 2px 4px rgba(0,0,0,0.2); background: #ffffff; padding: 2px;">
-                <strong style="font-size: 0.82rem; color: #166534;">${byeClassifiedTeam?.uf || ''}</strong>
-              </div>
-            ` : ''}
-          </div>
+  const matchResultBar = !isBye ? `
+    <div class="qatar-match-result-bar">
+      <div style="display: flex; align-items: center; gap: 0.25rem; flex: 1; min-width: 0;">
+        <span style="font-size: 0.62rem; font-weight: 800; color: #cbd5e1; text-transform: uppercase; white-space: nowrap;">Placar:</span>
+        ${isAdmin ? `
+          <input type="text" 
+                 class="qatar-score-input"
+                 placeholder="Ex: 2 x 1, 2 x 0, 6/4 6/2..." 
+                 value="${game.placar_confronto || ''}" 
+                 onclick="event.stopPropagation()"
+                 onchange="window.saveDirectMatchScore('${game.code}', '${game.categoria_id}', this.value)"
+                 title="Digite o resultado do jogo e aperte Enter">
         ` : `
-          <div style="display: flex; flex-direction: column; gap: 0.35rem;">
-            <!-- CAMPO DIRETO PARA DIGITAÇÃO DO RESULTADO DO JOGO -->
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.35rem 0.5rem;">
-              <div style="display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 0.25rem;">
-                <div style="display: flex; align-items: center; gap: 0.35rem;">
-                  <span style="font-size: 0.7rem; font-weight: 800; color: #334155; white-space: nowrap;">Resultado:</span>
-                  ${isAdmin ? `
-                    <input type="text" 
-                           placeholder="Ex: 2 x 1, 2 x 0, 6/4 6/2..." 
-                           value="${game.placar_confronto || ''}" 
-                           onclick="event.stopPropagation()"
-                           onchange="window.saveDirectMatchScore('${game.code}', '${game.categoria_id}', this.value)"
-                           style="flex: 1; min-width: 100px; padding: 0.2rem 0.4rem; font-size: 0.78rem; font-weight: 800; border: 1.5px solid #94a3b8; border-radius: 4px; text-align: center; color: #0f172a; background: #ffffff; outline: none; box-shadow: inset 0 1px 2px rgba(0,0,0,0.05);"
-                           title="Digite o resultado do jogo e aperte Enter">
-                  ` : `
-                    <strong style="flex: 1; text-align: center; font-size: 0.82rem; color: #0f172a;">${game.placar_confronto || '-'}</strong>
-                  `}
-                </div>
-                
-                ${isAdmin ? `
-                  <div style="display: flex; align-items: center; gap: 0.35rem;">
-                    <span style="font-size: 0.7rem; font-weight: 800; color: #334155; white-space: nowrap;">Vencedor:</span>
-                    <select onclick="event.stopPropagation()"
-                            onchange="window.setDirectMatchWinner('${game.code}', '${game.categoria_id}', this.value)"
-                            style="flex: 1; min-width: 100px; padding: 0.18rem 0.35rem; font-size: 0.72rem; font-weight: 700; border: 1.5px solid #cbd5e1; border-radius: 4px; background: #ffffff; color: #0f172a; outline: none;">
-                      <option value="">-- Definir Vencedor --</option>
-                      <option value="a" ${isWinnerA ? 'selected' : ''}>🏆 ${getStateName(game.lado_a) || 'Time A'}</option>
-                      <option value="b" ${isWinnerB ? 'selected' : ''}>🏆 ${getStateName(game.lado_b) || 'Time B'}</option>
-                    </select>
-                    ${(game.placar_confronto || game.status === 'encerrado') ? `
-                      <button type="button" onclick="event.stopPropagation(); window.clearDirectMatchScore('${game.code}', '${game.categoria_id}')" style="background: #fee2e2; border: 1px solid #fca5a5; color: #b91c1c; border-radius: 4px; font-size: 0.65rem; padding: 0.15rem 0.35rem; cursor: pointer; font-weight: 800;" title="Limpar resultado e reiniciar confronto">❌</button>
-                    ` : ''}
-                  </div>
-                ` : ''}
-              </div>
-
-              <!-- BRASÃO MAIOR DA EQUIPE QUE VENCEU O CONFRONTO -->
-              <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 58px; padding-left: 0.4rem; border-left: 1px dashed #cbd5e1; flex-shrink: 0; text-align: center;">
-                ${winnerImg ? `
-                  <span style="font-size: 0.56rem; font-weight: 800; color: #15803d; text-transform: uppercase; margin-bottom: 2px; letter-spacing: 0.02em;">VENCEDOR</span>
-                  <img src="${winnerImg}" alt="${winnerTeam?.uf || ''}" title="Equipe Vencedora do Confronto: ${getStateName(winnerTeam) || winnerFedId.toUpperCase()}" onerror="if (!this.dataset.triedPng) { this.dataset.triedPng = '1'; this.src='assets/federations/${winnerFedId}.png'; } else if (!this.dataset.triedSvg) { this.dataset.triedSvg = '1'; this.src='assets/federations/${winnerFedId}.svg'; } else { this.onerror=null; this.src='assets/logo.jpg'; }" style="width: 44px; height: 34px; border-radius: 4px; object-fit: contain; box-shadow: 0 1px 4px rgba(0,0,0,0.2); border: 1px solid rgba(0,0,0,0.14); background: #ffffff; padding: 2px;">
-                  <span style="font-size: 0.68rem; font-weight: 800; color: #0f172a; margin-top: 2px;">${getStateName(winnerTeam) || winnerTeam?.uf || winnerFedId.toUpperCase()}</span>
-                ` : `
-                  <span style="font-size: 0.56rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 2px;">VENCEDOR</span>
-                  <div style="width: 44px; height: 34px; border-radius: 4px; border: 1.5px dashed #cbd5e1; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; color: #94a3b8; background: #f8fafc;" title="Aguardando vencedor da partida">
-                    🏆
-                  </div>
-                  <span style="font-size: 0.6rem; font-weight: 600; color: #94a3b8; margin-top: 2px;">Aguardando</span>
-                `}
-              </div>
-            </div>
-
-            <!-- DETALHES RETRÁTEIS DE SUBJOGOS (F, M, DX) -->
-            <details style="font-size: 0.65rem; color: #64748b;">
-              <summary style="cursor: pointer; font-weight: 700; color: #028090; outline: none; padding: 2px 0;">
-                ▶ Partidas individuais (F / M / DX)
-              </summary>
-              <div style="display: flex; flex-direction: column; gap: 0.2rem; padding-top: 0.3rem; border-top: 1px dashed #e2e8f0; margin-top: 0.2rem;">
-                <!-- F -->
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
-                  <strong style="color:#64748b; font-size: 0.68rem; width: 18px;" title="Feminino">F</strong>
-                  ${isAdmin ? `
-                    <input type="text" placeholder="_/_ _/_" value="${game.placar_jogo1 || ''}" style="width: 82px; font-size:0.65rem; padding:0.12rem 0.2rem; border:1px solid #cbd5e1; border-radius:3px; outline:none; text-align:center;" onclick="event.stopPropagation()" oninput="window.maskScore(this)" onchange="window.inlineUpdateScore('${game.code}', '${game.categoria_id}', '1', 'placar', this.value)">
-                    <select style="width: 70px; font-size:0.65rem; padding:0.12rem 0.2rem; border:1px solid #cbd5e1; border-radius:3px; outline:none; font-weight: 700;" onclick="event.stopPropagation()" onchange="window.inlineUpdateScore('${game.code}', '${game.categoria_id}', '1', 'vencedor', this.value)">
-                      <option value="" ${!game.resultado_jogo1 ? 'selected' : ''}>-Venc-</option>
-                      <option value="a" ${String(game.resultado_jogo1).toLowerCase() === 'a' ? 'selected' : ''}>Eq. A</option>
-                      <option value="b" ${String(game.resultado_jogo1).toLowerCase() === 'b' ? 'selected' : ''}>Eq. B</option>
-                    </select>
-                  ` : `
-                    <span style="font-size: 0.65rem; color: #334155;">${game.placar_jogo1 || '-'}</span>
-                    <span style="font-size: 0.65rem; font-weight: 700;">${game.resultado_jogo1 ? (String(game.resultado_jogo1).toLowerCase() === 'a' ? 'Eq. A' : 'Eq. B') : '-'}</span>
-                  `}
-                </div>
-                <!-- M -->
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
-                  <strong style="color:#64748b; font-size: 0.68rem; width: 18px;" title="Masculino">M</strong>
-                  ${isAdmin ? `
-                    <input type="text" placeholder="_/_ _/_" value="${game.placar_jogo2 || ''}" style="width: 82px; font-size:0.65rem; padding:0.12rem 0.2rem; border:1px solid #cbd5e1; border-radius:3px; outline:none; text-align:center;" onclick="event.stopPropagation()" oninput="window.maskScore(this)" onchange="window.inlineUpdateScore('${game.code}', '${game.categoria_id}', '2', 'placar', this.value)">
-                    <select style="width: 70px; font-size:0.65rem; padding:0.12rem 0.2rem; border:1px solid #cbd5e1; border-radius:3px; outline:none; font-weight: 700;" onclick="event.stopPropagation()" onchange="window.inlineUpdateScore('${game.code}', '${game.categoria_id}', '2', 'vencedor', this.value)">
-                      <option value="" ${!game.resultado_jogo2 ? 'selected' : ''}>-Venc-</option>
-                      <option value="a" ${String(game.resultado_jogo2).toLowerCase() === 'a' ? 'selected' : ''}>Eq. A</option>
-                      <option value="b" ${String(game.resultado_jogo2).toLowerCase() === 'b' ? 'selected' : ''}>Eq. B</option>
-                    </select>
-                  ` : `
-                    <span style="font-size: 0.65rem; color: #334155;">${game.placar_jogo2 || '-'}</span>
-                    <span style="font-size: 0.65rem; font-weight: 700;">${game.resultado_jogo2 ? (String(game.resultado_jogo2).toLowerCase() === 'a' ? 'Eq. A' : 'Eq. B') : '-'}</span>
-                  `}
-                </div>
-                <!-- DX -->
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
-                  <strong style="color:#64748b; font-size: 0.68rem; width: 18px;" title="Dupla Mista">DX</strong>
-                  ${isAdmin ? `
-                    <input type="text" placeholder="_/_ _/_" value="${game.placar_jogo3 || ''}" style="width: 82px; font-size:0.65rem; padding:0.12rem 0.2rem; border:1px solid #cbd5e1; border-radius:3px; outline:none; text-align:center;" onclick="event.stopPropagation()" oninput="window.maskScore(this)" onchange="window.inlineUpdateScore('${game.code}', '${game.categoria_id}', '3', 'placar', this.value)">
-                    <select style="width: 70px; font-size:0.65rem; padding:0.12rem 0.2rem; border:1px solid #cbd5e1; border-radius:3px; outline:none; font-weight: 700;" onclick="event.stopPropagation()" onchange="window.inlineUpdateScore('${game.code}', '${game.categoria_id}', '3', 'vencedor', this.value)">
-                      <option value="" ${!game.resultado_jogo3 ? 'selected' : ''}>-Venc-</option>
-                      <option value="a" ${String(game.resultado_jogo3).toLowerCase() === 'a' ? 'selected' : ''}>Eq. A</option>
-                      <option value="b" ${String(game.resultado_jogo3).toLowerCase() === 'b' ? 'selected' : ''}>Eq. B</option>
-                    </select>
-                  ` : `
-                    <span style="font-size: 0.65rem; color: #334155;">${game.placar_jogo3 || '-'}</span>
-                    <span style="font-size: 0.65rem; font-weight: 700;">${game.resultado_jogo3 ? (String(game.resultado_jogo3).toLowerCase() === 'a' ? 'Eq. A' : 'Eq. B') : '-'}</span>
-                  `}
-                </div>
-              </div>
-            </details>
-          </div>
+          <strong style="font-size: 0.78rem; color: #ffffff; text-align: center; flex: 1;">${game.placar_confronto || '-'}</strong>
         `}
       </div>
+
+      ${isAdmin ? `
+        <div style="display: flex; align-items: center; gap: 0.2rem;">
+          <select class="qatar-winner-select"
+                  onclick="event.stopPropagation()"
+                  onchange="window.setDirectMatchWinner('${game.code}', '${game.categoria_id}', this.value)"
+                  title="Definir Vencedor">
+            <option value="">Vencedor...</option>
+            <option value="a" ${isWinnerA ? 'selected' : ''}>🏆 ${getStateName(game.lado_a) || 'Time A'}</option>
+            <option value="b" ${isWinnerB ? 'selected' : ''}>🏆 ${getStateName(game.lado_b) || 'Time B'}</option>
+          </select>
+          ${(game.placar_confronto || game.status === 'encerrado') ? `
+            <button type="button" class="qatar-reset-btn" onclick="event.stopPropagation(); window.clearDirectMatchScore('${game.code}', '${game.categoria_id}')" title="Limpar placar e reiniciar confronto">✕</button>
+          ` : ''}
+        </div>
+      ` : ''}
+    </div>
+  ` : `
+    <div style="text-align: center; padding: 0.15rem 0; font-size: 0.68rem; font-weight: 800; color: #34d399; background: rgba(5, 150, 105, 0.15); border-radius: 4px; margin-top: 0.2rem;">
+      ⏩ Vitória por BYE automático
+    </div>
+  `;
+
+  return `
+    <div class="bracket-match-card qatar-match-card ${isCenter ? 'is-final-match' : ''} ${game.status === 'em andamento' ? 'is-live' : ''} ${game.status === 'encerrado' ? 'is-finished' : ''} ${isBye ? 'is-bye' : ''} ${isFirstRound ? 'is-first-round' : ''}">
+      <!-- CABEÇALHO DO CARD -->
+      <div class="qatar-match-header">
+        <div style="display: flex; align-items: center; gap: 0.35rem; flex: 1; min-width: 0;">
+          <span class="qatar-code-badge">${game.code}</span>
+          <span class="qatar-match-title" title="${fullMatchDesc}">${fullMatchDesc}</span>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0;">
+          ${statusBadgeHtml}
+          ${isAdmin ? `
+            <button type="button" class="qatar-btn-edit-match" onclick="event.stopPropagation(); window.openChangeTeamSlotModal('${game.code}', '${game.categoria_id}')" title="Editar Confronto (Selecionar Estados)">✏️</button>
+          ` : ''}
+        </div>
+      </div>
+
+      <!-- TIME A PILL -->
+      ${renderQatarTeamPill(game.lado_a, 'A', isWinnerA, isWinnerB, slotAIsBye)}
+
+      <!-- TIME B PILL -->
+      ${renderQatarTeamPill(game.lado_b, 'B', isWinnerB, isWinnerA, slotBIsBye)}
+
+      <!-- BARRA DE RESULTADO / PLACAR -->
+      ${matchResultBar}
     </div>
   `;
 }
+
 
 // Renderizador em Tabela de Lista Completa
 function renderTableBracket(games) {

@@ -6,6 +6,11 @@
   <title>Copa Federações 2026 — Gerenciador Oficial de Beach Tennis</title>
   <meta name="description" content="Sistema completo de gerenciamento de torneios de Beach Tennis entre federações estaduais brasileiras. Chaveamento por eliminação simples com BYEs, chaves reversas, grafo de jogos e telão ao vivo.">
 
+  <!-- Meta Tags Anti-Cache para Execução Rápida e Leve -->
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+
   <!-- Google Fonts: Plus Jakarta Sans & Outfit -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -47,6 +52,11 @@
           <button type="button" class="btn-zoom-step" id="btn-zoom-in" title="Aumentar visual (Zoom +)">A+</button>
           <button type="button" class="btn-zoom-reset" id="btn-zoom-reset" title="Restaurar padrão (85%)">↺</button>
         </div>
+
+        <!-- Botão Limpar Cache para Execução Leve e Atualizada -->
+        <button type="button" class="btn-topbar" id="btn-clear-cache" onclick="window.clearAppCache()" style="background: rgba(14, 165, 233, 0.15); border: 1px solid rgba(14, 165, 233, 0.35); color: #38bdf8; font-weight: 700; font-size: 0.82rem; padding: 0.4rem 0.75rem; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 0.35rem;" title="Limpar cache do navegador e recarregar o aplicativo mais leve e rápido">
+          🧹 Limpar Cache
+        </button>
 
         <button class="btn-topbar btn-topbar-ghost" data-tab="categorias" onclick="window.switchTab('categorias')">
           🎾 Categorias

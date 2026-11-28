@@ -270,3 +270,41 @@ function updateSyncPill(status, message) {
     </div>
   `;
 }
+
+// Função Global para Limpar Cache do Aplicativo e deixar execução mais rápida e leve
+window.clearAppCache = async () => {
+  try {
+    if ('caches' in window) {
+      const cacheNames = await caches.keys();
+      await Promise.all(cacheNames.map(name => caches.delete(name)));
+    }
+
+    if ('serviceWorker' in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      for (const reg of registrations) {
+        await reg.unregister();
+      }
+    }
+
+    try {
+      sessionStorage.clear();
+    } catch (e) {}
+
+    if (window.toast && typeof window.toast.show === 'function') {
+      window.toast.show({
+        title: 'Cache Limpo com Sucesso! 🧹',
+        message: 'Aplicativo descarregado da memória. Recarregando versão mais recente e leve...',
+        type: 'success',
+        duration: 1800
+      });
+    }
+
+    setTimeout(() => {
+      const cleanUrl = window.location.origin + window.location.pathname + '?clear=' + Date.now();
+      window.location.replace(cleanUrl);
+    }, 350);
+  } catch (err) {
+    console.warn('Erro ao limpar cache:', err);
+    window.location.reload(true);
+  }
+};

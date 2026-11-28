@@ -213,49 +213,42 @@ function renderOverviewAllCategories(categories) {
       }
 
       html += `
-        <div style="padding: 10px 12px; background: ${isAltered ? '#fffbeb' : '#f8fafc'}; border-radius: 10px; border: 1px solid ${isAltered ? '#fde68a' : '#edf2f7'}; display: flex; flex-direction: column; gap: 6px;">
-          <!-- Linha Superior: Cabeça, Bandeira, UF, Nome do Estado e Pontuação em Destaque -->
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-            <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
-              <span style="font-size: 11.5px; font-weight: 800; color: ${badgeColor}; background: ${badgeBg}; padding: 3px 8px; border-radius: 12px; white-space: nowrap; flex-shrink: 0;">
-                ${icon}
-              </span>
-              <img src="${displayFed.imagem || `assets/federations/${displayFed.id}.png`}" alt="${displayFed.uf}" style="width: 24px; height: 18px; object-fit: cover; border-radius: 3px; border: 1px solid #cbd5e1; flex-shrink: 0;" onerror="this.src='assets/federations/${displayFed.id}.jpg'">
-              <div style="min-width: 0;">
-                <strong style="font-size: 13.5px; color: #0f172a;">${displayFed.uf}</strong>
-                <span style="font-size: 12px; color: #475569; margin-left: 5px; font-weight: 500;">
-                  ${isAltered ? `(Congresso)` : displayFed.nome}
-                </span>
+        <div style="padding: 10px 14px; background: ${isAltered ? '#fffbeb' : '#ffffff'}; border-radius: 12px; border: 1px solid ${isAltered ? '#fde68a' : '#e2e8f0'}; display: flex; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
+          <!-- Coluna Esquerda: Badge de Posição + Brasão + Sigla + Nome Completo -->
+          <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
+            <span style="font-size: 11.5px; font-weight: 800; color: ${badgeColor}; background: ${badgeBg}; padding: 3px 8px; border-radius: 12px; white-space: nowrap; flex-shrink: 0;">
+              ${icon}
+            </span>
+            <img src="${displayFed.imagem || `assets/federations/${displayFed.id}.png`}" alt="${displayFed.uf}" style="width: 24px; height: 18px; object-fit: cover; border-radius: 3px; border: 1px solid #cbd5e1; flex-shrink: 0;" onerror="this.src='assets/federations/${displayFed.id}.jpg'">
+            <div style="min-width: 0; overflow: hidden;">
+              <strong style="font-size: 13.5px; color: #0f172a;">${displayFed.uf}</strong>
+              <div style="font-size: 11.5px; color: #64748b; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                ${isAltered ? `(Congresso Técnico)` : displayFed.nome}
               </div>
-            </div>
-
-            <!-- Pontuação em Destaque à Direita -->
-            <div style="flex-shrink: 0;">
-              <span style="font-size: 13px; font-weight: 800; color: ${isAltered ? '#b45309' : '#028090'}; background: ${isAltered ? '#fef3c7' : '#f0fdfa'}; border: 1.5px solid ${isAltered ? '#fcd34d' : '#99f6e4'}; padding: 3px 9px; border-radius: 8px; white-space: nowrap;">
-                ${displayRankedItem.somaRankings !== null ? `${displayRankedItem.somaRankings} pts` : 'Sem ranking'}
-              </span>
             </div>
           </div>
 
-          ${isAdmin ? `
-            <!-- Linha Inferior: Alteração de Cabeça de Chave no Congresso Técnico -->
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; padding-top: 6px; border-top: 1px dashed ${isAltered ? '#fde68a' : '#e2e8f0'}; font-size: 11px;">
-              <span style="color: ${isAltered ? '#b45309' : '#64748b'}; font-weight: 600; white-space: nowrap;">
-                ${isAltered ? '🔄 Alterado no Congresso:' : '👑 Oficial CBT:'}
-              </span>
-              <select 
-                onchange="window.handleSelectDrawnSeed('${cat.id}', ${pos}, this.value)" 
-                title="Alterar cabeça de chave no Congresso Técnico"
-                style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; border: 1px solid ${isAltered ? '#f59e0b' : '#cbd5e1'}; background: ${isAltered ? '#fffbeb' : '#fff'}; color: #0f172a; max-width: 230px; cursor: pointer;">
-                <option value="">👑 ${defaultCbtFed.uf} - ${defaultCbtFed.nome} (Padrão Oficial)</option>
-                ${availableFeds.map(f => `
-                  <option value="${f.id}" ${currentFedId === f.id && isAltered ? 'selected' : ''}>
-                    ${f.uf} - ${f.nome}
-                  </option>
-                `).join('')}
-              </select>
-            </div>
-          ` : ''}
+          <!-- Centro: Pontuação em Destaque (Badge Verde Água / Teal conforme Imagem 2) -->
+          <div style="flex-shrink: 0;">
+            <span style="font-size: 12.5px; font-weight: 800; color: #028090; background: #e6fffa; border: 1.5px solid #99f6e4; padding: 4px 10px; border-radius: 8px; white-space: nowrap; display: inline-block;">
+              ${displayRankedItem.somaRankings !== null ? `${displayRankedItem.somaRankings} pts` : 'Sem ranking'}
+            </span>
+          </div>
+
+          <!-- Coluna Direita: Dropdown Seletor Compacto -->
+          <div style="flex-shrink: 0;">
+            <select 
+              onchange="window.handleSelectDrawnSeed('${cat.id}', ${pos}, this.value)" 
+              title="Alterar cabeça de chave no Congresso Técnico"
+              style="font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 8px; border: 1px solid ${isAltered ? '#f59e0b' : '#cbd5e1'}; background: ${isAltered ? '#fffbeb' : '#fff'}; color: #0f172a; cursor: pointer;">
+              <option value="">👑 ${defaultCbtFed.uf}</option>
+              ${availableFeds.map(f => `
+                <option value="${f.id}" ${currentFedId === f.id && isAltered ? 'selected' : ''}>
+                  ${f.uf} - ${f.nome}
+                </option>
+              `).join('')}
+            </select>
+          </div>
         </div>
       `;
     });
@@ -271,53 +264,50 @@ function renderOverviewAllCategories(categories) {
       const availableFeds = participatingFeds.filter(f => !assignedInOtherSlots.includes(f.id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
       html += `
-        <div style="padding: 10px 12px; background: ${selectedFed ? '#f0fdf4' : '#fafafa'}; border-radius: 10px; border: 1px dashed ${selectedFed ? '#86efac' : '#cbd5e1'}; display: flex; flex-direction: column; gap: 6px;">
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-            <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
-              <span style="font-size: 11px; font-weight: 800; color: ${selectedFed ? '#15803d' : '#94a3b8'}; background: ${selectedFed ? '#dcfce7' : '#f1f5f9'}; padding: 3px 8px; border-radius: 12px; white-space: nowrap; flex-shrink: 0;">
-                🎲 ${pos}º
-              </span>
-              ${selectedFed ? `
-                <img src="${selectedFed.imagem || `assets/federations/${selectedFed.id}.png`}" alt="${selectedFed.uf}" style="width: 24px; height: 18px; object-fit: cover; border-radius: 3px; border: 1px solid #cbd5e1; flex-shrink: 0;" onerror="this.src='assets/federations/${selectedFed.id}.jpg'">
-                <div style="min-width: 0;">
-                  <strong style="font-size: 13.5px; color: #166534;">${selectedFed.uf}</strong>
-                  <span style="font-size: 12px; color: #15803d; margin-left: 5px; font-weight: 500;">
-                    ${selectedFed.nome} (Sorteado)
-                  </span>
+        <div style="padding: 10px 14px; background: ${selectedFed ? '#f0fdf4' : '#fafafa'}; border-radius: 12px; border: 1px dashed ${selectedFed ? '#86efac' : '#cbd5e1'}; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+          <!-- Coluna Esquerda: Badge de Sorteio + Brasão + Sigla + Nome Completo -->
+          <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
+            <span style="font-size: 11px; font-weight: 800; color: ${selectedFed ? '#15803d' : '#94a3b8'}; background: ${selectedFed ? '#dcfce7' : '#f1f5f9'}; padding: 3px 8px; border-radius: 12px; white-space: nowrap; flex-shrink: 0;">
+              🎲 ${pos}º
+            </span>
+            ${selectedFed ? `
+              <img src="${selectedFed.imagem || `assets/federations/${selectedFed.id}.png`}" alt="${selectedFed.uf}" style="width: 24px; height: 18px; object-fit: cover; border-radius: 3px; border: 1px solid #cbd5e1; flex-shrink: 0;" onerror="this.src='assets/federations/${selectedFed.id}.jpg'">
+              <div style="min-width: 0; overflow: hidden;">
+                <strong style="font-size: 13.5px; color: #166534;">${selectedFed.uf}</strong>
+                <div style="font-size: 11.5px; color: #15803d; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                  ${selectedFed.nome} (Sorteado)
                 </div>
-              ` : `
-                <span style="font-size: 12px; color: #64748b; font-style: italic;">
-                  Vaga aberta para Sorteio
-                </span>
-              `}
-            </div>
-
-            ${selectedRanked && selectedRanked.somaRankings !== null ? `
-              <div style="flex-shrink: 0;">
-                <span style="font-size: 13px; font-weight: 800; color: #166534; background: #dcfce7; border: 1.5px solid #86efac; padding: 3px 9px; border-radius: 8px; white-space: nowrap;">
-                  ${selectedRanked.somaRankings} pts
-                </span>
               </div>
-            ` : ''}
+            ` : `
+              <span style="font-size: 12px; color: #64748b; font-style: italic;">
+                Vaga aberta para Sorteio
+              </span>
+            `}
           </div>
 
-          ${isAdmin ? `
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; padding-top: 6px; border-top: 1px dashed ${selectedFed ? '#bbf7d0' : '#e2e8f0'}; font-size: 11px;">
-              <span style="color: ${selectedFed ? '#166534' : '#64748b'}; font-weight: 600; white-space: nowrap;">
-                ${selectedFed ? '🎲 Estado Definido:' : '🎲 Sorteio do Congresso:'}
+          <!-- Centro: Pontuação em Destaque -->
+          ${selectedRanked && selectedRanked.somaRankings !== null ? `
+            <div style="flex-shrink: 0;">
+              <span style="font-size: 12.5px; font-weight: 800; color: #166534; background: #dcfce7; border: 1.5px solid #86efac; padding: 4px 10px; border-radius: 8px; white-space: nowrap; display: inline-block;">
+                ${selectedRanked.somaRankings} pts
               </span>
-              <select 
-                onchange="window.handleSelectDrawnSeed('${cat.id}', ${pos}, this.value)" 
-                style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; border: 1px solid ${selectedFed ? '#22c55e' : '#cbd5e1'}; background: #fff; color: #0f172a; max-width: 230px; cursor: pointer;">
-                <option value="">${selectedFed ? '-- Alterar / Liberar Sorteio --' : '-- Escolher Estado Sorteado --'}</option>
-                ${availableFeds.map(f => `
-                  <option value="${f.id}" ${selectedFedId === f.id ? 'selected' : ''}>
-                    ${f.uf} - ${f.nome}
-                  </option>
-                `).join('')}
-              </select>
             </div>
           ` : ''}
+
+          <!-- Coluna Direita: Dropdown de Sorteio -->
+          <div style="flex-shrink: 0;">
+            <select 
+              onchange="window.handleSelectDrawnSeed('${cat.id}', ${pos}, this.value)" 
+              title="Escolher estado sorteado"
+              style="font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 8px; border: 1px solid ${selectedFed ? '#22c55e' : '#cbd5e1'}; background: #fff; color: #0f172a; cursor: pointer;">
+              <option value="">${selectedFed ? `🎲 ${selectedFed.uf}` : '-- Escolher Sorteado --'}</option>
+              ${availableFeds.map(f => `
+                <option value="${f.id}" ${selectedFedId === f.id ? 'selected' : ''}>
+                  ${f.uf} - ${f.nome}
+                </option>
+              `).join('')}
+            </select>
+          </div>
         </div>
       `;
     }
