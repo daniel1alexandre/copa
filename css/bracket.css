@@ -1354,18 +1354,62 @@
   letter-spacing: 0.02em;
 }
 
+.qatar-pill-score-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+  flex-shrink: 0;
+  padding-left: 0.25rem;
+}
+
+.qatar-winner-crown {
+  font-size: 0.95rem;
+  line-height: 1;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
+}
+
+.qatar-team-score-input {
+  width: 32px;
+  height: 25px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 900;
+  text-align: center;
+  color: #0f172a;
+  outline: none;
+  padding: 0;
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.qatar-team-score-input:focus {
+  border-color: #028090;
+  box-shadow: 0 0 0 2.5px rgba(2, 128, 144, 0.45);
+  background: #ffffff;
+}
+
+.qatar-team-score-input.is-winner {
+  background: #fef08a !important;
+  border-color: #ca8a04 !important;
+  color: #713f12 !important;
+  box-shadow: 0 0 8px rgba(234, 179, 8, 0.6) !important;
+}
+
 .qatar-pill-score-badge {
   font-weight: 900;
   font-size: 0.82rem;
   min-width: 24px;
   height: 24px;
-  border-radius: 50%;
+  border-radius: 6px;
   background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-left: 0.35rem;
+  padding: 0 4px;
   flex-shrink: 0;
   border: 1px solid rgba(255, 255, 255, 0.3);
 }
@@ -1377,57 +1421,22 @@
   box-shadow: 0 0 8px rgba(250, 204, 21, 0.6);
 }
 
-/* Barra de Digitação Direta do Resultado do Jogo */
-.qatar-match-result-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.3rem;
-  background: rgba(15, 23, 42, 0.75);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  padding: 0.2rem 0.35rem;
-  margin-top: 0.25rem;
-}
-
-.qatar-score-input {
-  flex: 1;
-  min-width: 0;
-  background: #ffffff;
-  border: 1px solid #94a3b8;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  font-weight: 800;
-  text-align: center;
-  color: #0f172a;
-  padding: 0.15rem 0.3rem;
-  outline: none;
-}
-
-.qatar-score-input:focus {
-  border-color: #028090;
-  box-shadow: 0 0 0 2px rgba(2, 128, 144, 0.3);
-}
-
-.qatar-winner-select {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #0f172a;
-  padding: 0.15rem 0.25rem;
-  max-width: 105px;
-  outline: none;
-}
-
 .qatar-reset-btn {
   background: #fee2e2;
   border: 1px solid #fca5a5;
   color: #b91c1c;
   border-radius: 4px;
   font-size: 0.65rem;
-  padding: 0.12rem 0.3rem;
+  font-weight: 800;
+  padding: 0.12rem 0.35rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.qatar-reset-btn:hover {
+  background: #ef4444;
+  color: #ffffff;
+}
   cursor: pointer;
   font-weight: 800;
 }

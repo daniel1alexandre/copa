@@ -71,7 +71,8 @@ export function initBracketView() {
   window.openMatchScore = (code, catId) => openMatchModal(code, catId || currentCategory);
   window.openMatchLineupModal = (code, catId, slot = 'A') => openMatchLineupModal(code, catId || currentCategory, slot);
 
-  window.saveDirectMatchScore = (code, catId, scoreStr) => {
+  // Atualização direta do resultado ao lado de cada estado
+  window.handleTeamScoreChange = (code, catId, slot, rawVal) => {
     if (!window.auth || typeof window.auth.isAdmin !== 'function' || !window.auth.isAdmin()) {
       toast.show({ title: 'Acesso Restrito', message: 'Apenas administradores podem atualizar placares.', type: 'warning' });
       return;
@@ -80,91 +81,73 @@ export function initBracketView() {
     const game = store.getGames(cat).find(g => g.code === code);
     if (!game) return;
 
-    const trimmed = (scoreStr || '').trim();
-    if (!trimmed) {
+    const trimmed = String(rawVal ?? '').trim();
+    const numVal = trimmed === '' ? null : parseInt(trimmed, 10);
+
+    let scoreA = slot === 'A' ? numVal : (game.vitorias_a != null ? Number(game.vitorias_a) : null);
+    let scoreB = slot === 'B' ? numVal : (game.vitorias_b != null ? Number(game.vitorias_b) : null);
+
+    if (scoreA === null && scoreB === null) {
       window.clearDirectMatchScore(code, cat);
       return;
     }
 
-    game.placar_confronto = trimmed;
-    const m = trimmed.match(/^(\d+)\s*[xX\-\:\/]\s*(\d+)/);
-    let vA = game.vitorias_a || 0;
-    let vB = game.vitorias_b || 0;
+    const valA = scoreA === null ? 0 : scoreA;
+    const valB = scoreB === null ? 0 : scoreB;
+
+    game.vitorias_a = valA;
+    game.vitorias_b = valB;
+    game.placar_confronto = `${valA} x ${valB}`;
+
     let winnerChoice = null;
-
-    if (m) {
-      vA = parseInt(m[1], 10);
-      vB = parseInt(m[2], 10);
-      if (vA > vB) winnerChoice = 'a';
-      else if (vB > vA) winnerChoice = 'b';
+    if (valA > valB) {
+      winnerChoice = 'a';
+    } else if (valB > valA) {
+      winnerChoice = 'b';
     }
 
-    const scoresObj = {
-      resultado_jogo1: winnerChoice,
-      placar_jogo1: trimmed,
-      resultado_jogo2: null,
-      placar_jogo2: '',
-      resultado_jogo3: null,
-      placar_jogo3: ''
-    };
+    if (winnerChoice) {
+      const isA = winnerChoice === 'a';
+      const winnerTeam = isA ? game.lado_a : game.lado_b;
+      const loserTeam = isA ? game.lado_b : game.lado_a;
 
-    const res = store.recordMatchResult(cat, code, scoresObj);
-    game.placar_confronto = trimmed;
-    if (vA || vB) {
-      game.vitorias_a = vA;
-      game.vitorias_b = vB;
-      if (vA >= 2 || vB >= 2 || winnerChoice) {
-        const winnerTeam = (winnerChoice === 'a' || vA > vB) ? game.lado_a : game.lado_b;
-        const loserTeam = (winnerChoice === 'a' || vA > vB) ? game.lado_b : game.lado_a;
-        game.status = 'encerrado';
-        game.vencedor_id = winnerTeam?.id || null;
-        game.perdedor_id = loserTeam?.id || null;
-      }
-      store.save(true, `Resultado do jogo ${code} definido como ${trimmed}`);
+      game.status = 'encerrado';
+      game.vencedor_id = winnerTeam?.id || null;
+      game.perdedor_id = loserTeam?.id || null;
+
+      const scoresObj = {
+        resultado_jogo1: winnerChoice,
+        placar_jogo1: `${valA} x ${valB}`,
+        vitorias_a: valA,
+        vitorias_b: valB,
+        resultado_jogo2: null,
+        placar_jogo2: '',
+        resultado_jogo3: null,
+        placar_jogo3: ''
+      };
+      store.recordMatchResult(cat, code, scoresObj);
+      store.save(true, `${winnerTeam?.nome || winnerTeam?.uf || 'Vencedor'} venceu ${code} (${valA} x ${valB})`);
+      toast.show({ title: 'Resultado Salvo', message: `${getStateName(winnerTeam)} venceu o confronto ${code} (${valA} x ${valB})!`, type: 'success' });
+    } else {
+      game.status = (valA > 0 || valB > 0) ? 'em andamento' : 'aguardando';
+      game.vencedor_id = null;
+      game.perdedor_id = null;
+
+      const scoresObj = {
+        resultado_jogo1: null,
+        placar_jogo1: `${valA} x ${valB}`,
+        vitorias_a: valA,
+        vitorias_b: valB,
+        resultado_jogo2: null,
+        placar_jogo2: '',
+        resultado_jogo3: null,
+        placar_jogo3: '',
+        status: (valA > 0 || valB > 0) ? 'em andamento' : 'aguardando'
+      };
+      store.recordMatchResult(cat, code, scoresObj);
+      store.save(true, `Placar do jogo ${code} definido como ${valA} x ${valB}`);
     }
 
-    toast.show({ title: 'Resultado Salvo', message: `Placar do jogo ${code}: ${trimmed}`, type: 'success' });
-    renderBracket();
-    if (window.renderRanking) window.renderRanking();
-  };
-
-  window.setDirectMatchWinner = (code, catId, winnerSide) => {
-    if (!window.auth || typeof window.auth.isAdmin !== 'function' || !window.auth.isAdmin()) return;
-    const cat = catId || currentCategory;
-    const game = store.getGames(cat).find(g => g.code === code);
-    if (!game) return;
-
-    if (!winnerSide) {
-      window.clearDirectMatchScore(code, cat);
-      return;
-    }
-
-    const isA = winnerSide.toLowerCase() === 'a';
-    const winnerTeam = isA ? game.lado_a : game.lado_b;
-    const loserTeam = isA ? game.lado_b : game.lado_a;
-
-    game.vencedor_id = winnerTeam?.id || null;
-    game.perdedor_id = loserTeam?.id || null;
-    game.vitorias_a = isA ? Math.max(game.vitorias_a || 0, 2) : Math.min(game.vitorias_a || 0, 1);
-    game.vitorias_b = !isA ? Math.max(game.vitorias_b || 0, 2) : Math.min(game.vitorias_b || 0, 1);
-    if (!game.placar_confronto) {
-      game.placar_confronto = `${game.vitorias_a} x ${game.vitorias_b}`;
-    }
-    game.status = 'encerrado';
-
-    const scoresObj = {
-      resultado_jogo1: winnerSide,
-      placar_jogo1: game.placar_confronto,
-      resultado_jogo2: null,
-      placar_jogo2: '',
-      resultado_jogo3: null,
-      placar_jogo3: ''
-    };
-
-    store.recordMatchResult(cat, code, scoresObj);
-    store.save(true, `Vencedor do jogo ${code} definido como ${winnerTeam?.nome || winnerSide.toUpperCase()}`);
-
-    toast.show({ title: 'Vencedor Definido', message: `${getStateName(winnerTeam)} venceu o jogo ${code}!`, type: 'success' });
     renderBracket();
     if (window.renderRanking) window.renderRanking();
   };
@@ -172,8 +155,36 @@ export function initBracketView() {
   window.clearDirectMatchScore = (code, catId) => {
     if (!window.auth || typeof window.auth.isAdmin !== 'function' || !window.auth.isAdmin()) return;
     const cat = catId || currentCategory;
-    const game = store.getGames(cat).find(g => g.code === code);
+    const games = store.getGames(cat);
+    const game = games.find(g => g.code === code);
     if (!game) return;
+
+    const oldWinnerId = game.vencedor_id;
+    const oldLoserId = game.perdedor_id;
+
+    if (oldWinnerId && game.proxima_fase) {
+      const nextGame = games.find(g => g.code === game.proxima_fase);
+      if (nextGame && nextGame.status !== 'encerrado') {
+        if (game.proxima_fase_slot === 'A' && nextGame.lado_a?.id === oldWinnerId) {
+          nextGame.lado_a = null;
+        } else if (game.proxima_fase_slot === 'B' && nextGame.lado_b?.id === oldWinnerId) {
+          nextGame.lado_b = null;
+        }
+        if (nextGame.status === 'em espera') nextGame.status = 'aguardando';
+      }
+    }
+
+    if (oldLoserId && game.proxima_fase_perdedor) {
+      const revGame = games.find(g => g.code === game.proxima_fase_perdedor);
+      if (revGame && revGame.status !== 'encerrado') {
+        if (game.proxima_fase_perdedor_slot === 'A' && revGame.lado_a?.id === oldLoserId) {
+          revGame.lado_a = null;
+        } else if (game.proxima_fase_perdedor_slot === 'B' && revGame.lado_b?.id === oldLoserId) {
+          revGame.lado_b = null;
+        }
+        if (revGame.status === 'em espera') revGame.status = 'aguardando';
+      }
+    }
 
     game.placar_confronto = '';
     game.resultado_jogo1 = null;
@@ -1338,53 +1349,30 @@ function renderMatchCard(game, quadrantType = 'left') {
             <strong class="qatar-state-name">${nameDisplay}</strong>
           </div>
         </div>
-        ${showScore ? `
-          <div class="qatar-pill-score-badge ${isWinner ? 'is-winner' : ''}">
-            ${isWinner ? '👑 ' : ''}${scoreVal}
+        ${(!isBye && !isSlotBye && team) ? `
+          <div class="qatar-pill-score-wrap" onclick="event.stopPropagation()">
+            ${isWinner ? '<span class="qatar-winner-crown" title="Vencedor do confronto">👑</span>' : ''}
+            ${isAdmin ? `
+              <input type="number" 
+                     min="0" 
+                     max="99" 
+                     class="qatar-team-score-input ${isWinner ? 'is-winner' : ''}" 
+                     value="${(scoreVal !== '' && scoreVal != null) ? scoreVal : ''}" 
+                     placeholder="0" 
+                     onclick="event.stopPropagation()" 
+                     oninput="event.stopPropagation()" 
+                     onchange="window.handleTeamScoreChange('${game.code}', '${game.categoria_id}', '${slot}', this.value)" 
+                     title="Digite o resultado de ${stateName || 'Equipe'}">
+            ` : `
+              <div class="qatar-pill-score-badge ${isWinner ? 'is-winner' : ''}">
+                ${(scoreVal !== '' && scoreVal != null) ? scoreVal : '-'}
+              </div>
+            `}
           </div>
         ` : ''}
       </div>
     `;
   };
-
-  const matchResultBar = !isBye ? `
-    <div class="qatar-match-result-bar">
-      <div style="display: flex; align-items: center; gap: 0.25rem; flex: 1; min-width: 0;">
-        <span style="font-size: 0.62rem; font-weight: 800; color: #cbd5e1; text-transform: uppercase; white-space: nowrap;">Placar:</span>
-        ${isAdmin ? `
-          <input type="text" 
-                 class="qatar-score-input"
-                 placeholder="Ex: 2 x 1, 2 x 0, 6/4 6/2..." 
-                 value="${game.placar_confronto || ''}" 
-                 onclick="event.stopPropagation()"
-                 onchange="window.saveDirectMatchScore('${game.code}', '${game.categoria_id}', this.value)"
-                 title="Digite o resultado do jogo e aperte Enter">
-        ` : `
-          <strong style="font-size: 0.78rem; color: #ffffff; text-align: center; flex: 1;">${game.placar_confronto || '-'}</strong>
-        `}
-      </div>
-
-      ${isAdmin ? `
-        <div style="display: flex; align-items: center; gap: 0.2rem;">
-          <select class="qatar-winner-select"
-                  onclick="event.stopPropagation()"
-                  onchange="window.setDirectMatchWinner('${game.code}', '${game.categoria_id}', this.value)"
-                  title="Definir Vencedor">
-            <option value="">Vencedor...</option>
-            <option value="a" ${isWinnerA ? 'selected' : ''}>🏆 ${getStateName(game.lado_a) || 'Time A'}</option>
-            <option value="b" ${isWinnerB ? 'selected' : ''}>🏆 ${getStateName(game.lado_b) || 'Time B'}</option>
-          </select>
-          ${(game.placar_confronto || game.status === 'encerrado') ? `
-            <button type="button" class="qatar-reset-btn" onclick="event.stopPropagation(); window.clearDirectMatchScore('${game.code}', '${game.categoria_id}')" title="Limpar placar e reiniciar confronto">✕</button>
-          ` : ''}
-        </div>
-      ` : ''}
-    </div>
-  ` : `
-    <div style="text-align: center; padding: 0.15rem 0; font-size: 0.68rem; font-weight: 800; color: #34d399; background: rgba(5, 150, 105, 0.15); border-radius: 4px; margin-top: 0.2rem;">
-      ⏩ Vitória por BYE automático
-    </div>
-  `;
 
   return `
     <div class="bracket-match-card qatar-match-card ${isCenter ? 'is-final-match' : ''} ${game.status === 'em andamento' ? 'is-live' : ''} ${game.status === 'encerrado' ? 'is-finished' : ''} ${isBye ? 'is-bye' : ''} ${isFirstRound ? 'is-first-round' : ''}">
@@ -1399,6 +1387,9 @@ function renderMatchCard(game, quadrantType = 'left') {
           ${statusBadgeHtml}
           ${isAdmin ? `
             <button type="button" class="qatar-btn-edit-match" onclick="event.stopPropagation(); window.openChangeTeamSlotModal('${game.code}', '${game.categoria_id}')" title="Editar Confronto (Selecionar Estados)">✏️</button>
+            ${(game.status === 'encerrado' || (game.vitorias_a || 0) > 0 || (game.vitorias_b || 0) > 0) ? `
+              <button type="button" class="qatar-reset-btn" onclick="event.stopPropagation(); window.clearDirectMatchScore('${game.code}', '${game.categoria_id}')" title="Limpar placar e reiniciar confronto" style="margin-left: 2px;">✕</button>
+            ` : ''}
           ` : ''}
         </div>
       </div>
@@ -1409,9 +1400,13 @@ function renderMatchCard(game, quadrantType = 'left') {
       <!-- TIME B PILL -->
       ${renderQatarTeamPill(game.lado_b, 'B', isWinnerB, isWinnerA, slotBIsBye)}
 
-      <!-- BARRA DE RESULTADO / PLACAR -->
-      ${matchResultBar}
+      ${isBye ? `
+        <div style="text-align: center; padding: 0.15rem 0; font-size: 0.68rem; font-weight: 800; color: #34d399; background: rgba(5, 150, 105, 0.15); border-radius: 4px; margin-top: 0.2rem;">
+          ⏩ Vitória por BYE automático
+        </div>
+      ` : ''}
     </div>
+  `;
   `;
 }
 

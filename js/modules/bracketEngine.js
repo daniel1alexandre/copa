@@ -1008,15 +1008,21 @@ export function propagateMatchResult(games, gameCode, resultData) {
   if (r3 === 'a') vitoriasA++;
   else if (r3 === 'b') vitoriasB++;
 
+  if (resultData.vitorias_a !== undefined && resultData.vitorias_b !== undefined) {
+    vitoriasA = Number(resultData.vitorias_a);
+    vitoriasB = Number(resultData.vitorias_b);
+  }
+
   game.vitorias_a = vitoriasA;
   game.vitorias_b = vitoriasB;
 
   let winnerPropagated = null;
   let loserPropagated = null;
 
-  // Se uma equipe atingiu 2 vitórias, o confronto está encerrado!
-  if (vitoriasA >= 2 || vitoriasB >= 2) {
-    const isWinnerA = vitoriasA >= 2;
+  // Se o resultado do jogo for maior para um dos estados, este é vencedor e o outro perdedor
+  const hasDecidedWinner = (vitoriasA > 0 || vitoriasB > 0) && (vitoriasA !== vitoriasB);
+  if (hasDecidedWinner || vitoriasA >= 2 || vitoriasB >= 2) {
+    const isWinnerA = vitoriasA > vitoriasB;
     const winnerTeam = isWinnerA ? game.lado_a : game.lado_b;
     const loserTeam = isWinnerA ? game.lado_b : game.lado_a;
 
