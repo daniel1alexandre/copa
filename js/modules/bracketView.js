@@ -1407,7 +1407,6 @@ function renderMatchCard(game, quadrantType = 'left') {
       ` : ''}
     </div>
   `;
-  `;
 }
 
 
