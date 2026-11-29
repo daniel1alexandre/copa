@@ -972,7 +972,7 @@ class AppStore {
     const isByeA = rawIdA === 'BYE' || rawIdA === 'bye';
     const isByeB = rawIdB === 'BYE' || rawIdB === 'bye';
     const isActuallyBye = Boolean(isBye || isByeA || isByeB);
-    const effectiveByeSlot = (isByeB || (!rawIdB && isActuallyBye)) ? 'B' : ((isByeA || (!rawIdA && isActuallyBye)) ? 'A' : byeSlot);
+    const effectiveByeSlot = isByeA ? 'A' : (isByeB ? 'B' : (byeSlot === 'A' ? 'A' : (byeSlot === 'B' ? 'B' : ((rawIdA && !rawIdB) ? 'B' : ((!rawIdA && rawIdB) ? 'A' : 'B')))));
 
     const teamA = (rawIdA && !isByeA) ? this.getFederation(rawIdA) : null;
     const teamB = (rawIdB && !isByeB) ? this.getFederation(rawIdB) : null;
@@ -1117,9 +1117,9 @@ class AppStore {
 
     for (const item of matchups) {
       const isBye = Boolean(item.isBye || (item.teamAId && !item.teamBId) || (!item.teamAId && item.teamBId));
-      const byeSlot = (!item.teamBId) ? 'B' : ((!item.teamAId) ? 'A' : (item.byeSlot || 'B'));
-      const teamA = item.teamAId ? this.getFederation(item.teamAId) : null;
-      const teamB = isBye && byeSlot === 'B' ? null : (item.teamBId ? this.getFederation(item.teamBId) : null);
+      const byeSlot = item.byeSlot || ((!item.teamBId) ? 'B' : ((!item.teamAId) ? 'A' : 'B'));
+      const teamA = (isBye && byeSlot === 'A') ? null : (item.teamAId ? this.getFederation(item.teamAId) : null);
+      const teamB = (isBye && byeSlot === 'B') ? null : (item.teamBId ? this.getFederation(item.teamBId) : null);
       
       const oldTeamId = oldByesMap[item.code];
       let newTeamId = null;

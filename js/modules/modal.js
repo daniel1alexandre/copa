@@ -371,16 +371,15 @@ export function openConfigureFirstRoundModal(categoryId = 'prof') {
                       <div class="slot-wrap" id="slot-wrap-${g.code}-A" style="padding: 0.25rem 0.35rem; border-radius: 4px; border: 1px solid transparent; transition: all 0.15s ease;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.2rem;">
                           <label style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); margin: 0;">Equipe A:</label>
-                          <button type="button" class="btn-clear-slot btn-clear-${g.code}-A" style="display: ${g.lado_a?.id ? 'inline-flex' : 'none'}; width: 17px; height: 17px; font-size: 0.65rem;" title="Limpar Equipe A" onclick="window.clearMatchSlot('${g.code}', 'A')">✕</button>
+                          <button type="button" class="btn-clear-slot btn-clear-${g.code}-A" style="display: ${(g.lado_a?.id || (g.is_bye && g.bye_slot === 'A')) ? 'inline-flex' : 'none'}; width: 17px; height: 17px; font-size: 0.65rem;" title="Limpar Equipe A" onclick="window.clearMatchSlot('${g.code}', 'A')">✕</button>
                         </div>
-                        <select class="form-select cfg-team-a" data-code="${g.code}" style="padding: 0.35rem 0.5rem; font-size: 0.825rem; font-weight: 600;" onfocus="window.setActiveMatchSlot('${g.code}', 'A')" onchange="window.updateFirstRoundStateSelection()">
+                        <select class="form-select cfg-team-a" data-code="${g.code}" style="padding: 0.35rem 0.5rem; font-size: 0.825rem; font-weight: 600;" onfocus="window.setActiveMatchSlot('${g.code}', 'A')" onchange="window.handleSlotDropdownChange('${g.code}', 'A')">
                           <option value="">-- Selecionar Federação --</option>
+                          <option value="BYE" ${g.is_bye && (g.bye_slot === 'A' || !g.lado_a) ? 'selected' : ''} style="color: #047857; font-weight: 800; background: #ecfdf5;">⏩ VAGA LIVRE (BYE)</option>
                           ${federations.map(f => {
-                            const byesList = store.getCategoryByes(categoryId);
-                            const byeRank = byesList.indexOf(f.id) + 1;
-                            const seedLabel = cbtMap[f.id] ? `${cbtMap[f.id].pts} pts CBT` : (byeRank > 0 ? `[#${byeRank}]` : '');
+                            const isSelected = (!g.is_bye || g.bye_slot !== 'A') && g.lado_a?.id === f.id;
                             return `
-                            <option value="${f.id}" ${g.lado_a?.id === f.id ? 'selected' : ''}>${f.nome} (${f.uf})${cbtMap[f.id] ? ` [CBT: ${cbtMap[f.id].pts} pts]` : ''}</option>
+                            <option value="${f.id}" ${isSelected ? 'selected' : ''}>${f.nome} (${f.uf})${cbtMap[f.id] ? ` [CBT: ${cbtMap[f.id].pts} pts]` : ''}</option>
                             `;
                           }).join('')}
                         </select>
@@ -389,16 +388,15 @@ export function openConfigureFirstRoundModal(categoryId = 'prof') {
                       <div class="slot-wrap" id="slot-wrap-${g.code}-B" style="padding: 0.25rem 0.35rem; border-radius: 4px; border: 1px solid transparent; transition: all 0.15s ease;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.2rem;">
                           <label style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); margin: 0;">Equipe B:</label>
-                          <button type="button" class="btn-clear-slot btn-clear-${g.code}-B" style="display: ${(!g.is_bye && g.lado_b?.id) ? 'inline-flex' : 'none'}; width: 17px; height: 17px; font-size: 0.65rem;" title="Limpar Equipe B" onclick="window.clearMatchSlot('${g.code}', 'B')">✕</button>
+                          <button type="button" class="btn-clear-slot btn-clear-${g.code}-B" style="display: ${(g.lado_b?.id || (g.is_bye && (g.bye_slot === 'B' || !g.lado_b))) ? 'inline-flex' : 'none'}; width: 17px; height: 17px; font-size: 0.65rem;" title="Limpar Equipe B" onclick="window.clearMatchSlot('${g.code}', 'B')">✕</button>
                         </div>
-                        <select class="form-select cfg-team-b" data-code="${g.code}" style="padding: 0.35rem 0.5rem; font-size: 0.825rem; font-weight: 600;" ${g.is_bye ? 'disabled' : ''} onfocus="window.setActiveMatchSlot('${g.code}', 'B')" onchange="window.updateFirstRoundStateSelection()">
-                          <option value="">-- VAGA LIVRE (BYE) --</option>
+                        <select class="form-select cfg-team-b" data-code="${g.code}" style="padding: 0.35rem 0.5rem; font-size: 0.825rem; font-weight: 600;" onfocus="window.setActiveMatchSlot('${g.code}', 'B')" onchange="window.handleSlotDropdownChange('${g.code}', 'B')">
+                          <option value="">-- Selecionar Federação --</option>
+                          <option value="BYE" ${g.is_bye && (g.bye_slot === 'B' || !g.lado_b || (g.is_bye && g.bye_slot !== 'A')) ? 'selected' : ''} style="color: #047857; font-weight: 800; background: #ecfdf5;">⏩ VAGA LIVRE (BYE)</option>
                           ${federations.map(f => {
-                            const byesList = store.getCategoryByes(categoryId);
-                            const byeRank = byesList.indexOf(f.id) + 1;
-                            const seedLabel = byeRank > 0 ? `[#${byeRank}]` : '';
+                            const isSelected = (!g.is_bye || g.bye_slot === 'A') && g.lado_b?.id === f.id;
                             return `
-                            <option value="${f.id}" ${(!g.is_bye && g.lado_b?.id === f.id) ? 'selected' : ''}>${f.nome} (${f.uf})${cbtMap[f.id] ? ` [CBT: ${cbtMap[f.id].pts} pts]` : ''}</option>
+                            <option value="${f.id}" ${isSelected ? 'selected' : ''}>${f.nome} (${f.uf})${cbtMap[f.id] ? ` [CBT: ${cbtMap[f.id].pts} pts]` : ''}</option>
                             `;
                           }).join('')}
                         </select>
@@ -583,10 +581,30 @@ export function openConfigureFirstRoundModal(categoryId = 'prof') {
   };
 
   window.toggleFirstRoundBye = (code, isChecked) => {
-    const selB = document.querySelector(`.cfg-team-b[data-code="${code}"]`);
-    if (selB) {
-      selB.disabled = isChecked;
-      if (isChecked) selB.value = '';
+    const card = document.querySelector(`#r32-matchup-list .card[data-match-code="${code}"]`);
+    if (card) {
+      const selA = card.querySelector('.cfg-team-a');
+      const selB = card.querySelector('.cfg-team-b');
+      if (isChecked) {
+        if (selA && !selA.value) selA.value = 'BYE';
+        else if (selB) selB.value = 'BYE';
+      } else {
+        if (selA && selA.value === 'BYE') selA.value = '';
+        if (selB && selB.value === 'BYE') selB.value = '';
+      }
+    }
+    window.updateFirstRoundStateSelection();
+  };
+
+  window.handleSlotDropdownChange = (code, slot) => {
+    const card = document.querySelector(`#r32-matchup-list .card[data-match-code="${code}"]`);
+    if (card) {
+      const valA = card.querySelector('.cfg-team-a')?.value;
+      const valB = card.querySelector('.cfg-team-b')?.value;
+      const chk = card.querySelector('.cfg-is-bye');
+      if (chk) {
+        chk.checked = Boolean(valA === 'BYE' || valB === 'BYE');
+      }
     }
     window.updateFirstRoundStateSelection();
   };
@@ -601,26 +619,26 @@ export function openConfigureFirstRoundModal(categoryId = 'prof') {
 
     cards.forEach(card => {
       const code = card.dataset.matchCode;
-      const isBye = card.querySelector('.cfg-is-bye')?.checked || false;
-      if (isBye) byesCount++;
-
       const selA = card.querySelector('.cfg-team-a');
       const valA = selA ? selA.value : '';
+      const selB = card.querySelector('.cfg-team-b');
+      const valB = selB ? selB.value : '';
+      const isBye = Boolean(card.querySelector('.cfg-is-bye')?.checked || valA === 'BYE' || valB === 'BYE');
+      if (isBye) byesCount++;
+
       const clearBtnA = card.querySelector(`.btn-clear-${code}-A`);
       if (clearBtnA) clearBtnA.style.display = valA ? 'inline-flex' : 'none';
 
-      if (valA) {
+      if (valA && valA !== 'BYE') {
         if (chosenTeams.has(valA)) duplicates.add(valA);
         chosenTeams.add(valA);
         assignedMap[valA] = { code, slot: 'A', label: 'Equipe A' };
       }
 
-      const selB = card.querySelector('.cfg-team-b');
-      const valB = (!isBye && selB) ? selB.value : '';
       const clearBtnB = card.querySelector(`.btn-clear-${code}-B`);
-      if (clearBtnB) clearBtnB.style.display = (valB && !isBye) ? 'inline-flex' : 'none';
+      if (clearBtnB) clearBtnB.style.display = valB ? 'inline-flex' : 'none';
 
-      if (valB) {
+      if (valB && valB !== 'BYE') {
         if (chosenTeams.has(valB)) duplicates.add(valB);
         chosenTeams.add(valB);
         assignedMap[valB] = { code, slot: 'B', label: 'Equipe B' };
@@ -648,11 +666,18 @@ export function openConfigureFirstRoundModal(categoryId = 'prof') {
       const selA = card.querySelector('.cfg-team-a');
       const selB = card.querySelector('.cfg-team-b');
       const curValA = selA ? selA.value : '';
-      const curValB = (!isBye && selB) ? selB.value : '';
+      const curValB = selB ? selB.value : '';
 
       if (selA) {
         Array.from(selA.options).forEach(opt => {
           if (!opt.value) return;
+          if (opt.value === 'BYE') {
+            opt.disabled = false;
+            opt.style.color = '#047857';
+            opt.style.fontWeight = '800';
+            opt.style.background = '#ecfdf5';
+            return;
+          }
           const assigned = assignedMap[opt.value];
           const isSelf = opt.value === curValA;
           const isOtherSide = opt.value === curValB;
@@ -674,6 +699,13 @@ export function openConfigureFirstRoundModal(categoryId = 'prof') {
       if (selB) {
         Array.from(selB.options).forEach(opt => {
           if (!opt.value) return;
+          if (opt.value === 'BYE') {
+            opt.disabled = false;
+            opt.style.color = '#047857';
+            opt.style.fontWeight = '800';
+            opt.style.background = '#ecfdf5';
+            return;
+          }
           const assigned = assignedMap[opt.value];
           const isSelf = opt.value === curValB;
           const isOtherSide = opt.value === curValA;
@@ -741,7 +773,22 @@ export function openConfigureFirstRoundModal(categoryId = 'prof') {
       counterBadge.innerText = `${totalSelected}/${totalFeds} Escalados`;
     }
 
-    container.innerHTML = filteredFeds.map(fed => {
+    const byeCardHtml = `
+      <div class="state-select-item is-available" data-fed-id="BYE" onclick="window.pickStateForFirstRound('BYE')" title="Clique para colocar VAGA LIVRE (BYE) no slot ativo" style="background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%); border: 1.5px dashed #10b981; margin-bottom: 0.65rem; cursor: pointer; padding: 0.55rem 0.75rem;">
+        <div class="state-item-left" style="display: flex; align-items: center; gap: 0.5rem;">
+          <span style="font-size: 1.25rem; line-height: 1;">⏩</span>
+          <div>
+            <strong style="color: #047857; font-size: 0.88rem; display: block;">VAGA LIVRE (BYE)</strong>
+            <span style="font-size: 0.7rem; color: #059669;">Pode ser colocado em qualquer linha (A ou B)</span>
+          </div>
+        </div>
+        <button type="button" class="btn-state-assign-quick" style="background: #10b981; border-color: #10b981; color: white; font-weight: 700; padding: 0.25rem 0.65rem;" onclick="event.stopPropagation(); window.pickStateForFirstRound('BYE')">
+          + Colocar BYE
+        </button>
+      </div>
+    `;
+
+    container.innerHTML = byeCardHtml + filteredFeds.map(fed => {
       const assigned = assignedMap[fed.id];
       const byeRank = byesList.indexOf(fed.id) + 1;
       const seedLabel = byeRank > 0 ? `[#${byeRank}]` : '';
@@ -816,12 +863,16 @@ export function openConfigureFirstRoundModal(categoryId = 'prof') {
 
     cards.forEach(card => {
       const code = card.dataset.matchCode;
-      const teamAId = card.querySelector('.cfg-team-a').value || null;
-      const chkBye = card.querySelector('.cfg-is-bye').checked;
-      const rawTeamBId = card.querySelector('.cfg-team-b').value || null;
-      const isBye = Boolean(chkBye || (!rawTeamBId && teamAId) || (!teamAId && rawTeamBId));
-      const teamBId = isBye ? null : rawTeamBId;
-      const byeSlot = (!rawTeamBId) ? 'B' : (!teamAId ? 'A' : 'B');
+      const rawTeamAId = card.querySelector('.cfg-team-a')?.value || null;
+      const chkBye = card.querySelector('.cfg-is-bye')?.checked || false;
+      const rawTeamBId = card.querySelector('.cfg-team-b')?.value || null;
+
+      const isByeA = rawTeamAId === 'BYE' || rawTeamAId === 'bye';
+      const isByeB = rawTeamBId === 'BYE' || rawTeamBId === 'bye';
+      const isBye = Boolean(chkBye || isByeA || isByeB || (!rawTeamBId && rawTeamAId) || (!rawTeamAId && rawTeamBId));
+      const teamAId = isByeA ? null : (rawTeamAId || null);
+      const teamBId = isByeB ? null : (rawTeamBId || null);
+      const byeSlot = isByeA ? 'A' : (isByeB ? 'B' : ((!rawTeamBId) ? 'B' : (!rawTeamAId ? 'A' : 'B')));
 
       matchups.push({
         code,
@@ -1294,6 +1345,12 @@ export function openChangeTeamSlotModal(gameCode, categoryId = 'prof') {
     });
   }
 
+  const isBye = Boolean(game.is_bye);
+  const isByeA = Boolean(game.is_bye && (game.bye_slot === 'A' || (!game.lado_a && game.lado_b)));
+  const isByeB = Boolean(game.is_bye && (game.bye_slot === 'B' || (game.lado_a && !game.lado_b) || (!isByeA && !game.lado_b)));
+  const initialValA = isByeA ? 'BYE' : (game.lado_a?.id || '');
+  const initialValB = isByeB ? 'BYE' : (game.lado_b?.id || '');
+
   overlay.innerHTML = `
     <div class="modal-dialog" style="max-width: 960px; width: 95vw; max-height: 92vh;">
       <div class="modal-header" style="background: linear-gradient(135deg, #091b2c 0%, #004b57 100%); color: white; border-top-left-radius: var(--radius-lg); border-top-right-radius: var(--radius-lg); padding: 1.1rem 1.25rem;">
@@ -1310,48 +1367,48 @@ export function openChangeTeamSlotModal(gameCode, categoryId = 'prof') {
 
       <div class="modal-body" style="padding: 1.25rem; max-height: calc(92vh - 140px); overflow-y: auto;">
         <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-md); padding: 0.75rem 1rem; margin-bottom: 1.15rem; font-size: 0.85rem; color: #166534;">
-          💡 <strong>Definição do Confronto:</strong> Escolha os estados para este jogo. Estados já escalados anteriormente em outros confrontos ficam <strong>clareados com um check (✓)</strong> e <strong>impossibilitados de seleção dupla</strong>. Clique no check de qualquer estado para <strong>desmarcar e reabilitá-lo</strong>!
+          💡 <strong>Definição do Confronto:</strong> Escolha os estados para este jogo. Você pode selecionar <strong>"⏩ VAGA LIVRE (BYE)"</strong> em <strong>qualquer uma das linhas</strong>. Estados já escalados em outros confrontos ficam <strong>clareados com um check (✓)</strong>. Clique no check para <strong>desmarcar e reabilitá-lo</strong>!
         </div>
 
         <div class="first-round-modal-layout" style="grid-template-columns: 1fr 350px;">
           <!-- COLUNA 1: DEFINIÇÃO DOS DOIS ESTADOS DO CONFRONTO -->
           <div>
             <!-- ESTADO A -->
-            <div style="margin-bottom: 1rem; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: var(--radius-sm); padding: 0.85rem;">
+            <div style="margin-bottom: 0.75rem; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: var(--radius-sm); padding: 0.85rem;">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
                 <label class="form-label" style="font-weight: 700; color: var(--accent-dark-blue); font-size: 0.9rem; margin: 0;">
-                  🇧🇷 Estado A (Superior):
+                  🇧🇷 Linha A (Superior):
                 </label>
-                <button type="button" class="btn-clear-slot" id="btn-clear-slot-a" style="display: ${game.lado_a?.id ? 'inline-flex' : 'none'}; width: 22px; height: 22px; font-size: 0.72rem;" title="Limpar Estado A" onclick="window.clearSingleMatchSide('A')">✕</button>
+                <button type="button" class="btn-clear-slot" id="btn-clear-slot-a" style="display: ${initialValA ? 'inline-flex' : 'none'}; width: 22px; height: 22px; font-size: 0.72rem;" title="Limpar Linha A" onclick="window.clearSingleMatchSide('A')">✕</button>
               </div>
               <select id="modal-edit-team-a" class="form-select" style="font-weight: 700; font-size: 0.92rem; padding: 0.55rem 0.7rem; border: 2px solid #028090; border-radius: var(--radius-sm); width: 100%;" onchange="window.updateSingleMatchStateList()">
-                <!-- Preenchido dinamicamente com opções desabilitadas para quem já foi escalado -->
+                <!-- Preenchido dinamicamente -->
               </select>
             </div>
 
-            <!-- OPÇÃO BYE -->
-            <div style="background: #ffffff; border: 2px solid ${isBye ? '#10b981' : '#cbd5e1'}; border-radius: var(--radius-sm); padding: 0.75rem 0.85rem; margin-bottom: 1rem; transition: all 0.2s ease;">
-              <label style="display: flex; align-items: center; gap: 0.65rem; font-weight: 700; cursor: pointer; color: #047857; font-size: 0.9rem;">
-                <input type="checkbox" id="modal-edit-is-bye" ${isBye ? 'checked' : ''} style="width: 18px; height: 18px; accent-color: #10b981;"
-                  onchange="document.getElementById('modal-edit-team-b-wrap').style.display = this.checked ? 'none' : 'block'; window.updateSingleMatchStateList();">
-                ⏩ Confronto com Vaga Livre (BYE) — Estado A avança direto às Oitavas / Próxima fase
-              </label>
+            <div style="text-align: center; margin: 0.25rem 0 0.75rem 0;">
+              <button type="button" class="btn btn-outline btn-xs" onclick="window.swapSingleMatchSides()" style="font-weight: 700; border-radius: 20px; padding: 0.25rem 0.75rem; background: #f8fafc;">
+                ⇅ Inverter Linhas A e B
+              </button>
             </div>
 
             <!-- ESTADO B -->
-            <div id="modal-edit-team-b-wrap" style="${isBye ? 'display: none;' : ''}; margin-bottom: 1rem; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: var(--radius-sm); padding: 0.85rem;">
+            <div id="modal-edit-team-b-wrap" style="margin-bottom: 0.85rem; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: var(--radius-sm); padding: 0.85rem;">
               <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem;">
                 <label class="form-label" style="font-weight: 700; color: var(--accent-dark-blue); font-size: 0.9rem; margin: 0;">
-                  🇧🇷 Estado B (Inferior):
+                  🇧🇷 Linha B (Inferior):
                 </label>
                 <div style="display: flex; align-items: center; gap: 0.4rem;">
-                  <button type="button" class="btn btn-outline btn-xs" onclick="window.swapSingleMatchSides()">⇄ Inverter A e B</button>
-                  <button type="button" class="btn-clear-slot" id="btn-clear-slot-b" style="display: ${(!isBye && game.lado_b?.id) ? 'inline-flex' : 'none'}; width: 22px; height: 22px; font-size: 0.72rem;" title="Limpar Estado B" onclick="window.clearSingleMatchSide('B')">✕</button>
+                  <button type="button" class="btn-clear-slot" id="btn-clear-slot-b" style="display: ${initialValB ? 'inline-flex' : 'none'}; width: 22px; height: 22px; font-size: 0.72rem;" title="Limpar Linha B" onclick="window.clearSingleMatchSide('B')">✕</button>
                 </div>
               </div>
               <select id="modal-edit-team-b" class="form-select" style="font-weight: 700; font-size: 0.92rem; padding: 0.55rem 0.7rem; border: 2px solid #028090; border-radius: var(--radius-sm); width: 100%;" onchange="window.updateSingleMatchStateList()">
-                <!-- Preenchido dinamicamente com opções desabilitadas para quem já foi escalado -->
+                <!-- Preenchido dinamicamente -->
               </select>
+            </div>
+
+            <div style="background: #f0fdf4; border: 1.5px dashed #10b981; border-radius: var(--radius-sm); padding: 0.75rem 0.85rem; font-size: 0.82rem; color: #065f46; line-height: 1.45;">
+              ⏩ <strong>Opção Vaga Livre (BYE):</strong> Escolha <em>"⏩ VAGA LIVRE (BYE)"</em> na Linha A ou Linha B acima (ou clique no card BYE à direita). A linha que contiver o estado adversário avança automaticamente para a próxima fase!
             </div>
           </div>
 
@@ -1362,7 +1419,7 @@ export function openChangeTeamSlotModal(gameCode, categoryId = 'prof') {
                 <span>📋 Lista de Seleção</span>
                 <span id="single-state-list-counter" style="font-size: 0.72rem; font-weight: 800; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 0.15rem 0.45rem; border-radius: 4px;"></span>
               </div>
-              <input type="text" id="single-state-filter" class="state-selection-search" placeholder="🔍 Filtrar estado (ex: SP, RJ)..." oninput="window.renderSingleMatchStateList()">
+              <input type="text" id="single-state-filter" class="state-selection-search" placeholder="🔍 Filtrar estado (ex: SP, RJ, BYE)..." oninput="window.renderSingleMatchStateList()">
               <div style="font-size: 0.7rem; color: #64748b; line-height: 1.35; margin-top: 0.25rem;">
                 Estados escalados ficam clareados com <strong>check (✓)</strong>. Clique no check para <strong>desmarcar e reabilitar</strong>!
               </div>
@@ -1387,33 +1444,29 @@ export function openChangeTeamSlotModal(gameCode, categoryId = 'prof') {
 
   overlay.classList.add('active');
 
-  const initialValA = game.lado_a?.id || '';
-  const initialValB = (!isBye && game.lado_b?.id) ? game.lado_b.id : '';
-
   window.updateSingleMatchDropdownOptions = () => {
     const selA = document.getElementById('modal-edit-team-a');
     const selB = document.getElementById('modal-edit-team-b');
-    const chkBye = document.getElementById('modal-edit-is-bye');
-    const isByeChecked = chkBye?.checked || false;
 
     const valA = selA ? selA.value : initialValA;
-    const valB = (!isByeChecked && selB) ? selB.value : initialValB;
+    const valB = selB ? selB.value : initialValB;
 
     const sortedFeds = [...allFeds].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
     if (selA) {
       selA.innerHTML = `
         <option value="">-- Em Aberto / Vazio --</option>
+        <option value="BYE" ${valA === 'BYE' ? 'selected' : ''} style="color: #047857; font-weight: 800; background: #ecfdf5;">⏩ VAGA LIVRE (BYE)</option>
         ${sortedFeds.map(f => {
           const assignedOther = otherMatchAssignments[f.id];
-          const isOtherSide = (!isByeChecked && f.id === valB);
+          const isOtherSide = (valB && valB !== 'BYE' && f.id === valB);
           const isSelf = f.id === valA;
           const notPart = !partIds.has(f.id) ? ' (não inscrito)' : '';
 
           if (assignedOther && !isSelf) {
             return `<option value="${f.id}" disabled style="color: #94a3b8; background: #f8fafc;">${f.nome} (${f.uf}) — 🔒 Já escalado em ${assignedOther.gameCode}</option>`;
           } else if (isOtherSide && !isSelf) {
-            return `<option value="${f.id}" disabled style="color: #94a3b8; background: #f8fafc;">${f.nome} (${f.uf}) — 🔒 Já como Estado B</option>`;
+            return `<option value="${f.id}" disabled style="color: #94a3b8; background: #f8fafc;">${f.nome} (${f.uf}) — 🔒 Já como Linha B</option>`;
           } else {
             return `<option value="${f.id}" ${isSelf ? 'selected' : ''}>${f.nome} (${f.uf})${notPart}</option>`;
           }
@@ -1424,16 +1477,17 @@ export function openChangeTeamSlotModal(gameCode, categoryId = 'prof') {
     if (selB) {
       selB.innerHTML = `
         <option value="">-- Em Aberto / Vazio --</option>
+        <option value="BYE" ${valB === 'BYE' ? 'selected' : ''} style="color: #047857; font-weight: 800; background: #ecfdf5;">⏩ VAGA LIVRE (BYE)</option>
         ${sortedFeds.map(f => {
           const assignedOther = otherMatchAssignments[f.id];
-          const isOtherSide = (f.id === valA);
+          const isOtherSide = (valA && valA !== 'BYE' && f.id === valA);
           const isSelf = f.id === valB;
           const notPart = !partIds.has(f.id) ? ' (não inscrito)' : '';
 
           if (assignedOther && !isSelf) {
             return `<option value="${f.id}" disabled style="color: #94a3b8; background: #f8fafc;">${f.nome} (${f.uf}) — 🔒 Já escalado em ${assignedOther.gameCode}</option>`;
           } else if (isOtherSide && !isSelf) {
-            return `<option value="${f.id}" disabled style="color: #94a3b8; background: #f8fafc;">${f.nome} (${f.uf}) — 🔒 Já como Estado A</option>`;
+            return `<option value="${f.id}" disabled style="color: #94a3b8; background: #f8fafc;">${f.nome} (${f.uf}) — 🔒 Já como Linha A</option>`;
           } else {
             return `<option value="${f.id}" ${isSelf ? 'selected' : ''}>${f.nome} (${f.uf})${notPart}</option>`;
           }
@@ -1493,7 +1547,7 @@ export function openChangeTeamSlotModal(gameCode, categoryId = 'prof') {
   };
 
   window.pickStateForSingleMatch = (fedId) => {
-    if (otherMatchAssignments[fedId]) {
+    if (fedId !== 'BYE' && otherMatchAssignments[fedId]) {
       toast.show({
         title: 'Estado Já Escalado',
         message: `Este estado já está no confronto ${otherMatchAssignments[fedId].gameCode}. Clique no check (✓) dele para desmarcar e poder usá-lo aqui.`,
@@ -1505,27 +1559,36 @@ export function openChangeTeamSlotModal(gameCode, categoryId = 'prof') {
 
     const selA = document.getElementById('modal-edit-team-a');
     const selB = document.getElementById('modal-edit-team-b');
-    const chkBye = document.getElementById('modal-edit-is-bye');
-    const isByeChecked = chkBye?.checked;
 
-    if (selA && selA.value === fedId) return;
-    if (selB && selB.value === fedId) return;
+    if (fedId !== 'BYE') {
+      if (selA && selA.value === fedId) return;
+      if (selB && selB.value === fedId) return;
+    }
 
     if (selA && !selA.value) {
       selA.value = fedId;
-    } else if (selB && !isByeChecked && !selB.value) {
+    } else if (selB && !selB.value) {
       selB.value = fedId;
     } else if (selA) {
       selA.value = fedId;
     }
 
-    const fed = allFeds.find(f => f.id === fedId);
-    toast.show({
-      title: 'Estado Selecionado',
-      message: `${fed?.uf || fedId} definido para o confronto ${gameCode}!`,
-      type: 'success',
-      duration: 2000
-    });
+    if (fedId === 'BYE') {
+      toast.show({
+        title: 'Vaga Livre (BYE) Definida',
+        message: `Vaga Livre (BYE) inserida no confronto ${gameCode}!`,
+        type: 'success',
+        duration: 2000
+      });
+    } else {
+      const fed = allFeds.find(f => f.id === fedId);
+      toast.show({
+        title: 'Estado Selecionado',
+        message: `${fed?.uf || fedId} definido para o confronto ${gameCode}!`,
+        type: 'success',
+        duration: 2000
+      });
+    }
 
     window.updateSingleMatchStateList();
   };
@@ -1536,11 +1599,9 @@ export function openChangeTeamSlotModal(gameCode, categoryId = 'prof') {
 
     const selA = document.getElementById('modal-edit-team-a');
     const selB = document.getElementById('modal-edit-team-b');
-    const chkBye = document.getElementById('modal-edit-is-bye');
-    const isByeChecked = chkBye?.checked;
 
     const valA = selA ? selA.value : '';
-    const valB = (!isByeChecked && selB) ? selB.value : '';
+    const valB = selB ? selB.value : '';
 
     const btnClearA = document.getElementById('btn-clear-slot-a');
     const btnClearB = document.getElementById('btn-clear-slot-b');
@@ -1551,8 +1612,8 @@ export function openChangeTeamSlotModal(gameCode, categoryId = 'prof') {
     window.updateSingleMatchDropdownOptions();
 
     const currentMap = {};
-    if (valA) currentMap[valA] = 'Estado A';
-    if (valB) currentMap[valB] = 'Estado B';
+    if (valA && valA !== 'BYE') currentMap[valA] = 'Linha A';
+    if (valB && valB !== 'BYE') currentMap[valB] = 'Linha B';
 
     const searchTerm = (document.getElementById('single-state-filter')?.value || '').toLowerCase().trim();
     const sortedFeds = [...allFeds].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -1568,7 +1629,22 @@ export function openChangeTeamSlotModal(gameCode, categoryId = 'prof') {
       counterBadge.innerText = `${totalAssigned}/${partIds.size || allFeds.length} Escalados`;
     }
 
-    container.innerHTML = filteredFeds.map(fed => {
+    const byeCardHtml = (!searchTerm || 'vaga livre bye'.includes(searchTerm)) ? `
+      <div class="state-select-item" style="border: 2px dashed #10b981; background: #ecfdf5; margin-bottom: 0.65rem; box-shadow: 0 1px 3px rgba(16,185,129,0.15); cursor: pointer;" onclick="window.pickStateForSingleMatch('BYE')" title="Clique para colocar VAGA LIVRE (BYE) em uma das linhas">
+        <div class="state-item-left">
+          <span style="font-size: 1.25rem; line-height: 1; margin-right: 0.25rem;">⏩</span>
+          <div>
+            <div class="state-item-name" style="font-weight: 800; color: #047857;">VAGA LIVRE (BYE)</div>
+            <div style="font-size: 0.68rem; color: #065f46;">Avanço direto para o adversário</div>
+          </div>
+        </div>
+        <button type="button" class="btn-state-assign-quick" style="background: #10b981; color: white; border: none; font-weight: 700; padding: 0.35rem 0.65rem;" onclick="event.stopPropagation(); window.pickStateForSingleMatch('BYE')">
+          + Colocar BYE
+        </button>
+      </div>
+    ` : '';
+
+    container.innerHTML = byeCardHtml + filteredFeds.map(fed => {
       const isSelectedInThisGame = currentMap[fed.id];
       const isSelectedInOther = otherMatchAssignments[fed.id];
 
@@ -1639,16 +1715,21 @@ export function openChangeTeamSlotModal(gameCode, categoryId = 'prof') {
   const btnSave = document.getElementById('btn-save-both-teams');
   if (btnSave) {
     btnSave.addEventListener('click', () => {
-      const teamAId = document.getElementById('modal-edit-team-a')?.value || '';
-      const teamBId = document.getElementById('modal-edit-team-b')?.value || '';
-      const isByeChecked = document.getElementById('modal-edit-is-bye')?.checked || false;
+      const rawValA = document.getElementById('modal-edit-team-a')?.value || '';
+      const rawValB = document.getElementById('modal-edit-team-b')?.value || '';
+      const isByeA = rawValA === 'BYE';
+      const isByeB = rawValB === 'BYE';
+      const isByeMatch = isByeA || isByeB;
+      const effectiveByeSlot = isByeA ? 'A' : (isByeB ? 'B' : 'B');
+      const teamAId = isByeA ? '' : rawValA;
+      const teamBId = isByeB ? '' : rawValB;
 
       if (isFirstRound) {
-        store.updateFirstRoundMatch(categoryId, gameCode, teamAId, isByeChecked ? null : teamBId, isByeChecked, 'B');
+        store.updateFirstRoundMatch(categoryId, gameCode, teamAId || null, teamBId || null, isByeMatch, effectiveByeSlot);
       } else {
         // Para fases além da 1ª: atualiza ambos os lados
-        store.updateMatchTeamSlot(categoryId, gameCode, 'A', teamAId || '');
-        store.updateMatchTeamSlot(categoryId, gameCode, 'B', isByeChecked ? 'BYE' : (teamBId || ''));
+        store.updateMatchTeamSlot(categoryId, gameCode, 'A', isByeA ? 'BYE' : (teamAId || ''));
+        store.updateMatchTeamSlot(categoryId, gameCode, 'B', isByeB ? 'BYE' : (teamBId || ''));
       }
 
       overlay.classList.remove('active');

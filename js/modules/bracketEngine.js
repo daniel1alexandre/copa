@@ -915,7 +915,7 @@ export function updateFirstRoundMatch(games, gameCode, teamA, teamB, isBye, byeS
   const isByeA = teamA?.id === 'bye' || teamA?.id === 'BYE';
   const isByeB = teamB?.id === 'bye' || teamB?.id === 'BYE';
   const isActuallyBye = Boolean(isBye || isByeA || isByeB);
-  const effectiveByeSlot = (isByeB || (!teamB && isActuallyBye)) ? 'B' : ((isByeA || (!teamA && isActuallyBye)) ? 'A' : byeSlot);
+  const effectiveByeSlot = isByeA ? 'A' : (isByeB ? 'B' : (byeSlot === 'A' ? 'A' : (byeSlot === 'B' ? 'B' : ((teamA && !teamB) ? 'B' : ((!teamA && teamB) ? 'A' : 'B')))));
 
   // Limpa propagação anterior no jogo destino caso não tenha sido jogado
   if (game.proxima_fase) {
