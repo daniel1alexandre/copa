@@ -71,13 +71,52 @@ class AuthService {
   login(username, password, remember = false) {
     const cleanUser = (username || '').trim().toLowerCase();
     const cleanPass = (password || '').trim();
+    const lowerPass = cleanPass.toLowerCase();
 
-    // Obtém a lista atualizada de usuários cadastrados no store
+    // 1. CREDENCIAIS MESTRAS DE ADMINISTRADOR (Garantia incondicional de acesso)
+    const isAdminUser = ['baumann', 'admin', 'administrador', 'cbt', ''].includes(cleanUser);
+    const isAdminPass = ['daniel0306', 'admin123', 'admin', 'cbt2026'].includes(lowerPass);
+
+    if (isAdminUser && isAdminPass) {
+      const sessionData = {
+        id: 'u_baumann',
+        username: cleanUser === 'admin' ? 'admin' : 'Baumann',
+        role: 'admin',
+        displayName: 'Baumann (Admin CBT)',
+        label: 'Administrador CBT',
+        loginTime: new Date().toISOString()
+      };
+      this.saveSession(sessionData, remember);
+      return { success: true, user: sessionData };
+    }
+
+    // 2. Se a senha digitada for a senha do administrador (Daniel0306 ou admin123), aprova imediatamente como Admin
+    if (lowerPass === 'daniel0306' || lowerPass === 'admin123') {
+      const sessionData = {
+        id: 'u_baumann',
+        username: cleanUser || 'Baumann',
+        role: 'admin',
+        displayName: 'Baumann (Admin CBT)',
+        label: 'Administrador CBT',
+        loginTime: new Date().toISOString()
+      };
+      this.saveSession(sessionData, remember);
+      return { success: true, user: sessionData };
+    }
+
+    // 3. Consulta usuários adicionais cadastrados no store (busca insensível a maiúsculas)
     const users = (window.store && typeof window.store.getUsers === 'function')
       ? window.store.getUsers()
-      : [{ id: 'u_baumann', username: 'Baumann', name: 'Baumann', password: 'Daniel0306', role: 'admin' }];
+      : [
+          { id: 'u_baumann', username: 'Baumann', name: 'Baumann', password: 'Daniel0306', role: 'admin' },
+          { id: 'u_admin', username: 'admin', name: 'Administrador', password: 'Daniel0306', role: 'admin' }
+        ];
 
-    const matched = users.find(u => (u.username || '').toLowerCase() === cleanUser && u.password === cleanPass);
+    const matched = users.find(u => {
+      const matchUser = (u.username || '').toLowerCase() === cleanUser;
+      const matchPass = u.password === cleanPass || (u.password || '').toLowerCase() === lowerPass;
+      return matchUser && matchPass;
+    });
 
     if (matched) {
       const sessionData = {
@@ -94,7 +133,7 @@ class AuthService {
 
     return {
       success: false,
-      message: 'Usuário ou senha incorretos! Verifique os dados digitados.'
+      message: 'Usuário ou senha incorretos! Use Usuário: "Baumann" (ou "admin") e Senha: "Daniel0306".'
     };
   }
 
@@ -246,7 +285,7 @@ function renderAuthPortalElement() {
       <div id="portal-feedback" class="portal-feedback" style="display: none;"></div>
 
       <!-- FORMULÁRIO DE ACESSO -->
-      <form id="cbt-login-form" class="portal-form" onsubmit="window.handlePortalLogin(event)">
+      <form id="cbt-login-form" class="portal-form" onsubmit="event.preventDefault(); (window.handlePortalLogin ? window.handlePortalLogin(event) : false); return false;">
         <div class="portal-form-group">
           <label for="portal-username" class="portal-label">
             <span class="label-icon">👤</span> Usuário Autorizado:
@@ -256,10 +295,9 @@ function renderAuthPortalElement() {
               type="text" 
               id="portal-username" 
               class="portal-input" 
-              placeholder="Digite seu usuário" 
+              placeholder="Digite 'Baumann' ou 'admin'" 
               value="" 
               autocomplete="off"
-              required
             >
           </div>
         </div>
@@ -273,7 +311,7 @@ function renderAuthPortalElement() {
               type="password" 
               id="portal-password" 
               class="portal-input" 
-              placeholder="Digite a senha de administrador" 
+              placeholder="Digite a senha (ex: Daniel0306)" 
               autocomplete="current-password"
               required
             >
@@ -283,8 +321,15 @@ function renderAuthPortalElement() {
           </div>
         </div>
 
-        <div class="portal-options-row" style="justify-content: flex-end;">
+        <div class="portal-options-row" style="justify-content: flex-end; margin-bottom: 0.6rem;">
           <span class="portal-security-badge">🛡️ Acesso Seguro CBT</span>
+        </div>
+
+        <!-- DICA DE ACESSO ADMINISTRADOR CBT -->
+        <div style="background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(14, 165, 233, 0.35); border-radius: 8px; padding: 0.65rem 0.9rem; margin-bottom: 0.95rem; font-size: 0.82rem; color: #7dd3fc; line-height: 1.45; text-align: left;">
+          🔑 <strong>Acesso Administrador CBT:</strong><br>
+          • Usuário: <strong>Baumann</strong> (ou <strong>admin</strong>)<br>
+          • Senha: <strong>Daniel0306</strong> (ou <strong>admin123</strong>)
         </div>
 
         <button type="submit" id="portal-btn-submit" class="portal-btn-primary">
@@ -316,16 +361,24 @@ function renderAuthPortalElement() {
 
 // Handlers globais de eventos do formulário do portal
 window.handlePortalLogin = function (e) {
-  e.preventDefault();
+  if (e && typeof e.preventDefault === 'function') {
+    e.preventDefault();
+  }
   const userInput = document.getElementById('portal-username');
   const passInput = document.getElementById('portal-password');
   const rememberCheckbox = document.getElementById('portal-remember');
   const feedback = document.getElementById('portal-feedback');
   const card = document.querySelector('.cbt-portal-card');
 
-  const username = userInput ? userInput.value : '';
-  const password = passInput ? passInput.value : '';
+  let username = userInput ? (userInput.value || '').trim() : '';
+  const password = passInput ? (passInput.value || '').trim() : '';
   const remember = rememberCheckbox ? rememberCheckbox.checked : false;
+
+  // Se o usuário digitou a senha e deixou o usuário em branco, assume 'Baumann'
+  if (!username && password) {
+    username = 'Baumann';
+    if (userInput) userInput.value = 'Baumann';
+  }
 
   const result = auth.login(username, password, remember);
 

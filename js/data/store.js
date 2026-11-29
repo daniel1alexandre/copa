@@ -419,8 +419,18 @@ class AppStore {
   getUsers() {
     if (!this.state.users || !Array.isArray(this.state.users) || this.state.users.length === 0) {
       this.state.users = [
-        { id: 'u_baumann', username: 'Baumann', name: 'Baumann', password: 'Daniel0306', role: 'admin' }
+        { id: 'u_baumann', username: 'Baumann', name: 'Baumann', password: 'Daniel0306', role: 'admin' },
+        { id: 'u_admin', username: 'admin', name: 'Administrador', password: 'Daniel0306', role: 'admin' }
       ];
+    } else {
+      const hasBaumann = this.state.users.some(u => (u.username || '').toLowerCase() === 'baumann');
+      const hasAdmin = this.state.users.some(u => (u.username || '').toLowerCase() === 'admin');
+      if (!hasBaumann) {
+        this.state.users.push({ id: 'u_baumann', username: 'Baumann', name: 'Baumann', password: 'Daniel0306', role: 'admin' });
+      }
+      if (!hasAdmin) {
+        this.state.users.push({ id: 'u_admin', username: 'admin', name: 'Administrador', password: 'Daniel0306', role: 'admin' });
+      }
     }
     return this.state.users;
   }

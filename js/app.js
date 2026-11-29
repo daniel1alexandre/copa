@@ -291,7 +291,7 @@ window.clearAppCache = async () => {
 
     try {
       sessionStorage.clear();
-    } catch (e) {}
+    } catch (e) { }
 
     if (window.toast && typeof window.toast.show === 'function') {
       window.toast.show({

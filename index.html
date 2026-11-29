@@ -156,6 +156,19 @@
   <!-- CONTAINER PARA NOTIFICAÇÕES TOAST -->
   <div id="toast-container"></div>
 
+  <!-- SCRIPT DE SEGURANÇA E FALLBACK PARA PREVENIR RELOAD DE FORMULÁRIO -->
+  <script>
+    window.handlePortalLogin = window.handlePortalLogin || function(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      return false;
+    };
+    window.handlePortalGuestLogin = window.handlePortalGuestLogin || function() {};
+    window.togglePortalPasswordVisibility = window.togglePortalPasswordVisibility || function() {
+      var p = document.getElementById('portal-password');
+      if (p) p.type = p.type === 'password' ? 'text' : 'password';
+    };
+  </script>
+
   <!-- PORTAL INICIAL DE LOGIN OFICIAL CBT (ABRE SEMPRE QUE O ENDEREÇO É ACESSADO) -->
   <div id="cbt-login-portal" class="cbt-portal-overlay active">
     <div class="cbt-portal-backdrop"></div>
@@ -178,7 +191,7 @@
       <div id="portal-feedback" class="portal-feedback" style="display: none;"></div>
 
       <!-- FORMULÁRIO DE ACESSO -->
-      <form id="cbt-login-form" class="portal-form" onsubmit="window.handlePortalLogin(event)">
+      <form id="cbt-login-form" class="portal-form" onsubmit="event.preventDefault(); (window.handlePortalLogin ? window.handlePortalLogin(event) : false); return false;">
         <div class="portal-form-group">
           <label for="portal-username" class="portal-label">
             <span class="label-icon">👤</span> Usuário Autorizado:
@@ -188,10 +201,9 @@
               type="text" 
               id="portal-username" 
               class="portal-input" 
-              placeholder="Digite seu usuário" 
+              placeholder="Digite 'Baumann' ou 'admin'" 
               value="" 
               autocomplete="off"
-              required
             >
           </div>
         </div>
@@ -205,7 +217,7 @@
               type="password" 
               id="portal-password" 
               class="portal-input" 
-              placeholder="Digite a senha de administrador" 
+              placeholder="Digite a senha (ex: Daniel0306)" 
               autocomplete="current-password"
               required
             >
@@ -215,8 +227,15 @@
           </div>
         </div>
 
-        <div class="portal-options-row" style="justify-content: flex-end;">
+        <div class="portal-options-row" style="justify-content: flex-end; margin-bottom: 0.6rem;">
           <span class="portal-security-badge">🛡️ Acesso Seguro CBT</span>
+        </div>
+
+        <!-- DICA DE ACESSO ADMINISTRADOR CBT -->
+        <div style="background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(14, 165, 233, 0.35); border-radius: 8px; padding: 0.65rem 0.9rem; margin-bottom: 0.95rem; font-size: 0.82rem; color: #7dd3fc; line-height: 1.45; text-align: left;">
+          🔑 <strong>Acesso Administrador CBT:</strong><br>
+          • Usuário: <strong>Baumann</strong> (ou <strong>admin</strong>)<br>
+          • Senha: <strong>Daniel0306</strong> (ou <strong>admin123</strong>)
         </div>
 
         <button type="submit" id="portal-btn-submit" class="portal-btn-primary">
