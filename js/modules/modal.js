@@ -1345,7 +1345,6 @@ export function openChangeTeamSlotModal(gameCode, categoryId = 'prof') {
     });
   }
 
-  const isBye = Boolean(game.is_bye);
   const isByeA = Boolean(game.is_bye && (game.bye_slot === 'A' || (!game.lado_a && game.lado_b)));
   const isByeB = Boolean(game.is_bye && (game.bye_slot === 'B' || (game.lado_a && !game.lado_b) || (!isByeA && !game.lado_b)));
   const initialValA = isByeA ? 'BYE' : (game.lado_a?.id || '');
