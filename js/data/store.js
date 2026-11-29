@@ -549,6 +549,50 @@ class AppStore {
     );
   }
 
+  getFederationCategoryAdjustments() {
+    if (!this.state.categoryPointsAdjustments) {
+      this.state.categoryPointsAdjustments = {};
+    }
+    return this.state.categoryPointsAdjustments;
+  }
+
+  setFederationCategoryPoints(fedId, catId, pontos, motivo = '') {
+    if (!this.state.categoryPointsAdjustments) {
+      this.state.categoryPointsAdjustments = {};
+    }
+    if (!this.state.categoryPointsAdjustments[fedId]) {
+      this.state.categoryPointsAdjustments[fedId] = {};
+    }
+    if (pontos === null || pontos === undefined || pontos === '') {
+      delete this.state.categoryPointsAdjustments[fedId][catId];
+      if (Object.keys(this.state.categoryPointsAdjustments[fedId]).length === 0) {
+        delete this.state.categoryPointsAdjustments[fedId];
+      }
+    } else {
+      const val = parseFloat(pontos);
+      this.state.categoryPointsAdjustments[fedId][catId] = {
+        pontos: isNaN(val) ? 0 : val,
+        motivo: motivo || 'Ajuste manual da categoria',
+        data: new Date().toISOString()
+      };
+    }
+    this.save(true, `Pontuação da categoria ${catId} de ${fedId} alterada para ${pontos} pts`);
+    return this.state.categoryPointsAdjustments;
+  }
+
+  clearFederationCategoryAdjustments(fedId = null) {
+    if (!this.state.categoryPointsAdjustments) {
+      this.state.categoryPointsAdjustments = {};
+      return;
+    }
+    if (fedId) {
+      delete this.state.categoryPointsAdjustments[fedId];
+    } else {
+      this.state.categoryPointsAdjustments = {};
+    }
+    this.save(true, 'Ajustes manuais de categorias limpos');
+  }
+
   getCategoryParticipatingFeds(categoryId) {
     if (!this.state.categoryParticipants) {
       this.state.categoryParticipants = {};

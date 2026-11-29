@@ -9,9 +9,10 @@ import { initRankingView, renderRanking } from './modules/rankingView.js';
 // import { initSeedView, renderSeedView } from './modules/seedView.js'; // Menu removido
 import { initTeamsAthletesView, renderTeamsAthletes } from './modules/teamsAthletesView.js';
 import { initConfigView, renderConfig } from './modules/configView.js';
+import { initReportView, renderReportView } from './modules/reportView.js';
 import { openMatchModal, openScheduleModal, openConfigureFirstRoundModal, openEditFirstRoundCardModal } from './modules/modal.js';
 
-const GUEST_ALLOWED_TABS = ['chaveamento', 'ranking', 'atletas'];
+const GUEST_ALLOWED_TABS = ['chaveamento', 'ranking', 'atletas', 'relatorios'];
 let activeTab = 'home';
 
 export function updateNavTabsAccess() {
@@ -92,6 +93,7 @@ function renderCurrentView() {
     else if (activeTab === 'atletas' || activeTab === 'cadastro') renderTeamsAthletes();
     else if (activeTab === 'chaveamento') renderBracket();
     else if (activeTab === 'ranking') renderRanking();
+    else if (activeTab === 'relatorios') renderReportView();
     else if (activeTab === 'configuracoes') renderConfig();
   } catch (err) {
     console.error(`Erro ao renderizar view ${activeTab}:`, err);
@@ -130,6 +132,7 @@ function initApp() {
   initBracketView();
   // initSeedView(); // Menu removido
   initRankingView();
+  initReportView();
   initTeamsAthletesView();
   initConfigView();
   initAuthUI();

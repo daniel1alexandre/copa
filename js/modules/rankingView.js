@@ -88,6 +88,174 @@ export function initRankingView() {
     });
     renderRanking();
   };
+
+  // Edição rápida de pontuação de uma categoria específica
+  window.handleEditCategoryPoints = (fedId, fedNome, catId, catNome, currentPts = 0) => {
+    if (!window.auth || typeof window.auth.isAdmin !== 'function' || !window.auth.isAdmin()) {
+      toast.show({ title: 'Acesso Restrito', message: 'Apenas administradores podem alterar pontuações de categorias.', type: 'warning' });
+      return;
+    }
+    const catAdjustments = store.getFederationCategoryAdjustments ? store.getFederationCategoryAdjustments() : {};
+    const existingAdj = catAdjustments[fedId]?.[catId];
+    const isOverridden = existingAdj !== undefined;
+
+    const inputVal = prompt(
+      `Alterar Pontuação na Categoria: ${catNome}\n` +
+      `Federação: ${fedNome}\n\n` +
+      `• Pontuação Atual: ${currentPts} pts ${isOverridden ? '(Ajustado Manualmente)' : '(Cálculo Oficial)'}\n\n` +
+      `Digite a NOVA PONTUAÇÃO desejada para esta categoria (ex: 20):\n` +
+      `(Ou deixe em branco / digite "limpar" para restaurar a pontuação original do chaveamento)`,
+      String(currentPts)
+    );
+
+    if (inputVal === null) return;
+    const cleanStr = String(inputVal).trim().toLowerCase();
+
+    if (!cleanStr || cleanStr === 'limpar' || cleanStr === 'reset') {
+      store.setFederationCategoryPoints(fedId, catId, null);
+      toast.show({
+        title: 'Pontuação Restaurada',
+        message: `Pontuação de ${fedNome} na categoria ${catNome} restaurada para o cálculo automático do chaveamento.`,
+        type: 'info'
+      });
+    } else {
+      const num = parseFloat(cleanStr.replace(',', '.'));
+      if (isNaN(num)) {
+        toast.show({ title: 'Valor Inválido', message: 'Digite um número válido de pontos.', type: 'error' });
+        return;
+      }
+      store.setFederationCategoryPoints(fedId, catId, num, `Ajuste manual da categoria ${catNome}`);
+      toast.show({
+        title: 'Pontuação da Categoria Atualizada',
+        message: `${fedNome} — ${catNome}: ${num} pts definidos com sucesso!`,
+        type: 'success'
+      });
+    }
+    renderRanking();
+  };
+
+  // Modal completo para editar todas as categorias de um estado
+  window.handleOpenAllCategoriesPointsModal = (fedId, fedNome, fedUf) => {
+    if (!window.auth || typeof window.auth.isAdmin !== 'function' || !window.auth.isAdmin()) {
+      toast.show({ title: 'Acesso Restrito', message: 'Apenas administradores podem alterar pontuações.', type: 'warning' });
+      return;
+    }
+
+    const overlay = document.getElementById('match-modal-overlay');
+    if (!overlay) return;
+
+    const { rankedList, categories } = getRankedData();
+    const fedData = rankedList.find(f => f.id === fedId);
+    if (!fedData) return;
+
+    const catAdjustments = store.getFederationCategoryAdjustments ? store.getFederationCategoryAdjustments() : {};
+    const stateCatAdjustments = catAdjustments[fedId] || {};
+
+    overlay.innerHTML = `
+      <div class="modal-dialog" style="max-width: 680px; width: 95vw;">
+        <div class="modal-header" style="background: linear-gradient(135deg, #091b2c 0%, #004b57 100%); color: white; padding: 1.1rem 1.25rem;">
+          <div style="display: flex; align-items: center; gap: 0.65rem;">
+            <img src="assets/federations/${fedId}.jpg" alt="${fedUf}" onerror="if (!this.dataset.triedPng) { this.dataset.triedPng = '1'; this.src='assets/federations/${fedId}.png'; } else if (!this.dataset.triedSvg) { this.dataset.triedSvg = '1'; this.src='assets/federations/${fedId}.svg'; } else { this.onerror=null; this.src='assets/logo.jpg'; }" style="width: 38px; height: 26px; border-radius: 4px; object-fit: contain; background: #ffffff; padding: 1px;">
+            <div>
+              <h3 style="color: white; font-size: 1.15rem; font-weight: 800; margin: 0;">
+                Editar Pontuação por Categoria — ${fedNome} (${fedUf})
+              </h3>
+              <p style="font-size: 0.78rem; color: rgba(255,255,255,0.85); margin: 0.2rem 0 0 0;">
+                Altere ou ajuste manualmente a pontuação de qualquer categoria para este estado.
+              </p>
+            </div>
+          </div>
+          <button class="modal-close-btn" style="color: white;" onclick="document.getElementById('match-modal-overlay').classList.remove('active')">&times;</button>
+        </div>
+
+        <div class="modal-body" style="padding: 1.25rem; max-height: calc(85vh - 120px); overflow-y: auto;">
+          <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-md); padding: 0.75rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; color: #166534;">
+            💡 <strong>Ajustes por Categoria:</strong> Você pode personalizar a pontuação de qualquer categoria. Deixar o campo em branco ou clicar em <em>"Restaurar Padrão"</em> faz o sistema voltar ao cálculo automático do chaveamento.
+          </div>
+
+          <form id="form-cat-points-${fedId}">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.75rem;">
+              ${categories.map(cat => {
+                const currentPts = fedData[cat.id] || 0;
+                const isOverridden = stateCatAdjustments[cat.id] !== undefined;
+                const fase = fedData[`fase_${cat.id}`] || 'Sem disputa';
+                return `
+                  <div style="background: #ffffff; border: 1.5px solid ${isOverridden ? '#f59e0b' : '#cbd5e1'}; border-radius: 6px; padding: 0.65rem 0.85rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                    <div style="min-width: 0;">
+                      <div style="font-weight: 700; font-size: 0.88rem; color: var(--accent-dark-blue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                        ${cat.nome}
+                      </div>
+                      <div style="font-size: 0.7rem; color: #64748b; margin-top: 1px;">
+                        Fase: <strong>${fase}</strong> ${isOverridden ? '<span style="color: #b45309; font-weight: 800;">• Ajustado Manual</span>' : ''}
+                      </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0;">
+                      <input type="number" 
+                             class="form-control input-cat-score" 
+                             data-cat-id="${cat.id}" 
+                             data-cat-name="${cat.nome}" 
+                             value="${currentPts}" 
+                             style="width: 70px; text-align: center; font-weight: 800; font-size: 0.95rem; padding: 0.35rem 0.45rem; border: 2px solid ${isOverridden ? '#f59e0b' : '#028090'}; border-radius: 4px;"
+                             step="0.5" min="0" max="100">
+                      <span style="font-size: 0.75rem; font-weight: 700; color: #64748b;">pts</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </form>
+        </div>
+
+        <div class="modal-footer" style="padding: 1rem 1.25rem; background: var(--bg-subtle); border-top: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.resetAllCategoryPointsForState('${fedId}', '${fedNome.replace(/'/g, "\\'")}')" style="color: #ef4444; border-color: #ef4444;">
+            ↺ Restaurar Padrão de Todas
+          </button>
+          <div style="display: flex; gap: 0.5rem;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('match-modal-overlay').classList.remove('active')">
+              Cancelar
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.saveCategoryPointsFromModal('${fedId}', '${fedNome.replace(/'/g, "\\'")}')" style="background: #166534; border-color: #166534; font-weight: 800;">
+              💾 Salvar Pontuações
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    overlay.classList.add('active');
+  };
+
+  window.saveCategoryPointsFromModal = (fedId, fedNome) => {
+    const inputs = document.querySelectorAll(`#form-cat-points-${fedId} .input-cat-score`);
+    inputs.forEach(input => {
+      const catId = input.dataset.catId;
+      const val = parseFloat(input.value);
+      if (!isNaN(val)) {
+        store.setFederationCategoryPoints(fedId, catId, val, 'Ajuste manual em lote');
+      }
+    });
+
+    document.getElementById('match-modal-overlay').classList.remove('active');
+    toast.show({
+      title: 'Pontuações Salvas',
+      message: `As pontuações por categoria de ${fedNome} foram atualizadas com sucesso!`,
+      type: 'success'
+    });
+    renderRanking();
+  };
+
+  window.resetAllCategoryPointsForState = (fedId, fedNome) => {
+    if (confirm(`Deseja restaurar as pontuações de todas as categorias de ${fedNome} para o cálculo automático do chaveamento?`)) {
+      store.clearFederationCategoryAdjustments(fedId);
+      document.getElementById('match-modal-overlay').classList.remove('active');
+      toast.show({
+        title: 'Pontuações Restauradas',
+        message: `Todas as categorias de ${fedNome} voltaram ao cálculo automático.`,
+        type: 'info'
+      });
+      renderRanking();
+    }
+  };
 }
 
 export function getRankedData(col = sortColumn, asc = sortAscending) {
@@ -95,6 +263,7 @@ export function getRankedData(col = sortColumn, asc = sortAscending) {
   const categories = store.getActiveCategories();
   const pointsTable = store.getPointsTable();
   const adjustments = store.getFederationAdjustments ? store.getFederationAdjustments() : {};
+  const catAdjustments = store.getFederationCategoryAdjustments ? store.getFederationCategoryAdjustments() : {};
 
   const scoreMatrix = {};
   feds.forEach(f => {
@@ -128,12 +297,33 @@ export function getRankedData(col = sortColumn, asc = sortAscending) {
 
     placements.forEach(p => {
       if (scoreMatrix[p.equipe_id]) {
-        scoreMatrix[p.equipe_id][cat.id] = p.pontos;
-        scoreMatrix[p.equipe_id].pontosCategorias += p.pontos;
-        scoreMatrix[p.equipe_id].total += p.pontos;
+        let finalPts = p.pontos;
+        if (catAdjustments[p.equipe_id] && catAdjustments[p.equipe_id][cat.id] !== undefined) {
+          finalPts = catAdjustments[p.equipe_id][cat.id].pontos;
+          scoreMatrix[p.equipe_id][`override_${cat.id}`] = true;
+        }
+        scoreMatrix[p.equipe_id][cat.id] = finalPts;
+        scoreMatrix[p.equipe_id].pontosCategorias += finalPts;
+        scoreMatrix[p.equipe_id].total += finalPts;
         scoreMatrix[p.equipe_id][`fase_${cat.id}`] = p.faseAtual || `${p.colocacao}º Lugar`;
       }
     });
+  });
+
+  // Aplica eventuais ajustes manuais de categorias que não estavam nos placements
+  Object.keys(catAdjustments).forEach(fedId => {
+    if (scoreMatrix[fedId]) {
+      categories.forEach(cat => {
+        if (catAdjustments[fedId][cat.id] !== undefined && !scoreMatrix[fedId][`override_${cat.id}`]) {
+          const adjPts = catAdjustments[fedId][cat.id].pontos;
+          const oldPts = scoreMatrix[fedId][cat.id] || 0;
+          scoreMatrix[fedId][cat.id] = adjPts;
+          scoreMatrix[fedId].pontosCategorias += (adjPts - oldPts);
+          scoreMatrix[fedId].total += (adjPts - oldPts);
+          scoreMatrix[fedId][`override_${cat.id}`] = true;
+        }
+      });
+    }
   });
 
   // Converte para lista e ordena
@@ -335,16 +525,22 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
                   else if (isBye) { badgeBg = 'rgba(2, 128, 144, 0.12)'; badgeColor = '#004b57'; }
 
                   return `
-                    <td style="text-align: center; vertical-align: middle;">
+                    <td style="text-align: center; vertical-align: middle; ${isAdmin ? 'cursor: pointer;' : ''} ${isOverridden ? 'background: rgba(245, 158, 11, 0.08);' : ''}"
+                        ${isAdmin ? `onclick="window.handleEditCategoryPoints('${item.id}', '${item.nome.replace(/'/g, "\\'")}', '${cat.id}', '${cat.nome.replace(/'/g, "\\'")}', ${pts})" title="Clique para editar a pontuação de ${item.nome} na categoria ${cat.nome}"` : ''}>
                       ${pts > 0 ? `
-                        <div style="font-weight: 800; color: var(--primary); font-size: 0.92rem;">
-                          ${pts} <span style="font-size: 0.65rem; font-weight: 600; color: var(--text-muted);">${pts === 1 ? 'pt' : 'pts'}</span>
+                        <div style="font-weight: 800; color: ${isOverridden ? '#d97706' : 'var(--primary)'}; font-size: 0.92rem; display: inline-flex; align-items: center; justify-content: center; gap: 3px;">
+                          <span>${pts}</span>
+                          <span style="font-size: 0.65rem; font-weight: 600; color: var(--text-muted);">${pts === 1 ? 'pt' : 'pts'}</span>
+                          ${isAdmin ? '<span style="font-size: 0.72rem; color: #f59e0b;" title="Clique para alterar">✏️</span>' : ''}
                         </div>
-                        <div style="display: inline-block; font-size: 0.65rem; font-weight: 700; background: ${badgeBg}; color: ${badgeColor}; padding: 1px 5px; border-radius: 4px; white-space: nowrap; max-width: 82px; overflow: hidden; text-overflow: ellipsis; margin-top: 2px;" title="${fase || ''}">
-                          ${fase || '1ª Fase'}
+                        <div style="display: inline-block; font-size: 0.65rem; font-weight: 700; background: ${isOverridden ? '#fef3c7' : badgeBg}; color: ${isOverridden ? '#92400e' : badgeColor}; border: ${isOverridden ? '1px dashed #f59e0b' : 'none'}; padding: 1px 5px; border-radius: 4px; white-space: nowrap; max-width: 86px; overflow: hidden; text-overflow: ellipsis; margin-top: 2px;" title="${fase || ''}${isOverridden ? ' (Ajustado manual)' : ''}">
+                          ${isOverridden ? '✏️ ' + (fase || 'Ajustado') : (fase || '1ª Fase')}
                         </div>
                       ` : `
-                        <span style="color: var(--text-light);">-</span>
+                        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                          <span style="color: var(--text-light); font-size: 0.9rem;">-</span>
+                          ${isAdmin ? '<span style="font-size: 0.65rem; color: #94a3b8; opacity: 0.6;" title="Clique para definir pontos">✏️</span>' : ''}
+                        </div>
                       `}
                     </td>
                   `;
@@ -354,7 +550,7 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
                   <div style="display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
                     <span>${item.total}</span>
                     <span style="font-size: 0.75rem; color: var(--primary); font-weight: 700;">${item.total === 1 ? 'pt' : 'pts'}</span>
-                    ${isAdmin ? '<span style="font-size: 0.8rem; color: #028090; margin-left: 2px;" title="Editar pontuação">✏️</span>' : ''}
+                    ${isAdmin ? '<span style="font-size: 0.8rem; color: #028090; margin-left: 2px;" title="Editar pontuação total">✏️</span>' : ''}
                   </div>
                   ${hasAdj ? `
                     <div style="font-size: 0.68rem; font-weight: 800; color: ${item.ajustePontos < 0 ? '#dc2626' : '#16a34a'};" title="${item.ajusteMotivo || ''}">
@@ -364,11 +560,18 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
                 </td>
                 ${isAdmin ? `
                   <td style="text-align: center; vertical-align: middle;">
-                    <button class="btn btn-sm" style="font-size: 0.75rem; padding: 0.25rem 0.65rem; background: #028090; border: 1.5px solid #028090; color: #ffffff; border-radius: 4px; font-weight: 800; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,0.15); display: inline-flex; align-items: center; gap: 4px;"
-                            onclick="window.handleOpenPenaltyModal('${item.id}', '${item.nome.replace(/'/g, "\\'")}', '${item.uf}', ${item.total}, ${item.pontosCategorias}, ${item.ajustePontos}, '${(item.ajusteMotivo || '').replace(/'/g, "\\'")}')"
-                            title="Alterar pontuação deste estado ou aplicar penalidade">
-                      ✏️ Alterar Pontos
-                    </button>
+                    <div style="display: flex; flex-direction: column; gap: 0.3rem; align-items: center; justify-content: center;">
+                      <button class="btn btn-sm" style="font-size: 0.72rem; padding: 0.2rem 0.55rem; background: #028090; border: 1px solid #028090; color: #ffffff; border-radius: 4px; font-weight: 800; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.15); width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 3px;"
+                              onclick="window.handleOpenAllCategoriesPointsModal('${item.id}', '${item.nome.replace(/'/g, "\\'")}', '${item.uf}')"
+                              title="Editar a pontuação de qualquer categoria deste estado">
+                        🎾 Por Categoria
+                      </button>
+                      <button class="btn btn-sm" style="font-size: 0.7rem; padding: 0.15rem 0.45rem; background: #f8fafc; border: 1px solid #cbd5e1; color: #334155; border-radius: 4px; font-weight: 700; cursor: pointer; white-space: nowrap; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 3px;"
+                              onclick="window.handleOpenPenaltyModal('${item.id}', '${item.nome.replace(/'/g, "\\'")}', '${item.uf}', ${item.total}, ${item.pontosCategorias}, ${item.ajustePontos}, '${(item.ajusteMotivo || '').replace(/'/g, "\\'")}')"
+                              title="Aplicar penalidade ou alterar a pontuação total do estado">
+                        ⚖️ Total / Penalidade
+                      </button>
+                    </div>
                   </td>
                 ` : ''}
               </tr>

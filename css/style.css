@@ -1282,6 +1282,60 @@ body::before {
   display: none !important;
 }
 
+/* ============================================================
+   ESTILOS DE IMPRESSÃO (RELATÓRIOS E RANKING GERAL EM PDF/A4)
+   ============================================================ */
+@media print {
+  body, html {
+    background: #ffffff !important;
+    color: #0b1a30 !important;
+    zoom: 100% !important;
+  }
+
+  .top-bar, .nav-bar, .btn-topbar, .btn-zoom-step, .btn-zoom-reset,
+  .zoom-level-text, #topbar-user-section, .modal-overlay, #toast-container,
+  button, select {
+    display: none !important;
+  }
+
+  .main-content {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .app-view {
+    display: none !important;
+  }
+
+  .app-view.active {
+    display: block !important;
+  }
+
+  .card {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    page-break-inside: avoid;
+    margin-bottom: 1rem !important;
+  }
+
+  h2, h3, h4 {
+    color: #0b1a30 !important;
+    text-shadow: none !important;
+  }
+
+  table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  th, td {
+    border: 1px solid #cbd5e1 !important;
+    color: #0b1a30 !important;
+  }
+}
+
+
 
 
 
