@@ -7,6 +7,8 @@ let sortColumn = 'total'; // 'total', 'nome', ou id da categoria (ex: 'prof', 'c
 let sortAscending = false;
 
 export function initRankingView() {
+  window.renderRanking = renderRanking;
+  window.getRankedData = getRankedData;
   window.handleSortRanking = (col) => {
     if (sortColumn === col) {
       sortAscending = !sortAscending;
@@ -510,6 +512,7 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
                 ${categories.map(cat => {
                   const pts = item[cat.id];
                   const fase = item[`fase_${cat.id}`];
+                  const isOverridden = Boolean(item[`override_${cat.id}`]);
                   const isBye = /bye/i.test(fase || '');
                   const isChamp = /campe|1º/i.test(fase || '');
                   const isVice = /vice|2º/i.test(fase || '');
