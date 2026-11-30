@@ -104,8 +104,8 @@ export function initRankingView() {
     const inputVal = prompt(
       `Alterar Pontuação na Categoria: ${catNome}\n` +
       `Federação: ${fedNome}\n\n` +
-      `• Pontuação Atual: ${currentPts} pts ${isOverridden ? '(Ajustado Manualmente)' : '(Cálculo Oficial)'}\n\n` +
-      `Digite a NOVA PONTUAÇÃO desejada para esta categoria (ex: 20):\n` +
+      `• Pontuação Atual: ${currentPts} pts ${isOverridden ? '(✏️ VALOR ALTERADO MANUALMENTE)' : '(Cálculo Oficial do Chaveamento)'}\n\n` +
+      `Digite o NOVO VALOR desejado para esta categoria (ex: 20):\n` +
       `(Ou deixe em branco / digite "limpar" para restaurar a pontuação original do chaveamento)`,
       String(currentPts)
     );
@@ -128,8 +128,8 @@ export function initRankingView() {
       }
       store.setFederationCategoryPoints(fedId, catId, num, `Ajuste manual da categoria ${catNome}`);
       toast.show({
-        title: 'Pontuação da Categoria Atualizada',
-        message: `${fedNome} — ${catNome}: ${num} pts definidos com sucesso!`,
+        title: 'Pontuação da Categoria Alterada',
+        message: `${fedNome} — ${catNome}: Novo valor de ${num} pts definido com sucesso!`,
         type: 'success'
       });
     }
@@ -171,35 +171,51 @@ export function initRankingView() {
         </div>
 
         <div class="modal-body" style="padding: 1.25rem; max-height: calc(85vh - 120px); overflow-y: auto;">
-          <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-md); padding: 0.75rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; color: #166534;">
-            💡 <strong>Ajustes por Categoria:</strong> Você pode personalizar a pontuação de qualquer categoria. Deixar o campo em branco ou clicar em <em>"Restaurar Padrão"</em> faz o sistema voltar ao cálculo automático do chaveamento.
+          <div style="background: #fef3c7; border: 1px solid #fde68a; border-radius: var(--radius-md); padding: 0.75rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; color: #92400e;">
+            💡 <strong>Ajustes de Pontuação:</strong> Quando uma categoria for alterada, o novo valor será destacado com a tag <strong>✏️ Alterado</strong> no Ranking Geral. Para voltar ao cálculo automático de uma categoria, deixe o campo em branco ou clique em <em>"Restaurar Padrão"</em>.
           </div>
 
           <form id="form-cat-points-${fedId}">
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.75rem;">
               ${categories.map(cat => {
                 const currentPts = fedData[cat.id] || 0;
+                const rawPts = fedData[`raw_${cat.id}`] !== undefined ? fedData[`raw_${cat.id}`] : 0;
                 const isOverridden = stateCatAdjustments[cat.id] !== undefined;
                 const fase = fedData[`fase_${cat.id}`] || 'Sem disputa';
                 return `
-                  <div style="background: #ffffff; border: 1.5px solid ${isOverridden ? '#f59e0b' : '#cbd5e1'}; border-radius: 6px; padding: 0.65rem 0.85rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                  <div style="background: ${isOverridden ? '#fffbeb' : '#ffffff'}; border: 1.5px solid ${isOverridden ? '#f59e0b' : '#cbd5e1'}; border-radius: 6px; padding: 0.75rem 0.9rem; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;">
                     <div style="min-width: 0;">
-                      <div style="font-weight: 700; font-size: 0.88rem; color: var(--accent-dark-blue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                      <div style="font-weight: 800; font-size: 0.9rem; color: var(--accent-dark-blue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                         ${cat.nome}
                       </div>
-                      <div style="font-size: 0.7rem; color: #64748b; margin-top: 1px;">
-                        Fase: <strong>${fase}</strong> ${isOverridden ? '<span style="color: #b45309; font-weight: 800;">• Ajustado Manual</span>' : ''}
+                      <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">
+                        Fase: <strong>${fase}</strong>
                       </div>
+                      ${isOverridden ? `
+                        <div style="margin-top: 3px; display: flex; align-items: center; gap: 5px;">
+                          <span style="font-size: 0.68rem; font-weight: 800; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; padding: 1px 5px; border-radius: 3px;">
+                            ✏️ Valor Alterado: ${currentPts} pts
+                          </span>
+                          ${rawPts !== currentPts ? `<span style="font-size: 0.65rem; color: #94a3b8; text-decoration: line-through;">(Original: ${rawPts} pts)</span>` : ''}
+                        </div>
+                      ` : `
+                        <div style="margin-top: 2px; font-size: 0.68rem; color: #028090; font-weight: 600;">
+                          Cálculo Chaveamento: ${currentPts} pts
+                        </div>
+                      `}
                     </div>
-                    <div style="display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0;">
+                    <div style="display: flex; align-items: center; gap: 0.4rem; flex-shrink: 0;">
                       <input type="number" 
                              class="form-control input-cat-score" 
                              data-cat-id="${cat.id}" 
                              data-cat-name="${cat.nome}" 
+                             data-original-pts="${rawPts}"
+                             data-initial-pts="${currentPts}"
+                             data-was-overridden="${isOverridden ? '1' : '0'}"
                              value="${currentPts}" 
-                             style="width: 70px; text-align: center; font-weight: 800; font-size: 0.95rem; padding: 0.35rem 0.45rem; border: 2px solid ${isOverridden ? '#f59e0b' : '#028090'}; border-radius: 4px;"
+                             style="width: 75px; text-align: center; font-weight: 800; font-size: 1rem; padding: 0.4rem 0.5rem; border: 2px solid ${isOverridden ? '#f59e0b' : '#028090'}; border-radius: 4px; background: ${isOverridden ? '#fffdf0' : '#ffffff'}; color: ${isOverridden ? '#b45309' : '#0f172a'};"
                              step="0.5" min="0" max="100">
-                      <span style="font-size: 0.75rem; font-weight: 700; color: #64748b;">pts</span>
+                      <span style="font-size: 0.78rem; font-weight: 700; color: #64748b;">pts</span>
                     </div>
                   </div>
                 `;
@@ -231,16 +247,30 @@ export function initRankingView() {
     const inputs = document.querySelectorAll(`#form-cat-points-${fedId} .input-cat-score`);
     inputs.forEach(input => {
       const catId = input.dataset.catId;
-      const val = parseFloat(input.value);
+      const initialPts = parseFloat(input.dataset.initialPts) || 0;
+      const rawPts = parseFloat(input.dataset.originalPts) || 0;
+      const wasOverridden = input.dataset.wasOverridden === '1';
+      const valStr = (input.value || '').trim();
+
+      if (valStr === '') {
+        if (wasOverridden) {
+          store.setFederationCategoryPoints(fedId, catId, null);
+        }
+        return;
+      }
+
+      const val = parseFloat(valStr);
       if (!isNaN(val)) {
-        store.setFederationCategoryPoints(fedId, catId, val, 'Ajuste manual em lote');
+        if (val !== rawPts || wasOverridden || val !== initialPts) {
+          store.setFederationCategoryPoints(fedId, catId, val, 'Ajuste manual em lote');
+        }
       }
     });
 
     document.getElementById('match-modal-overlay').classList.remove('active');
     toast.show({
-      title: 'Pontuações Salvas',
-      message: `As pontuações por categoria de ${fedNome} foram atualizadas com sucesso!`,
+      title: 'Pontuações Atualizadas',
+      message: `As pontuações por categoria de ${fedNome} foram salvas! Valores alterados visíveis no Ranking Geral.`,
       type: 'success'
     });
     renderRanking();
@@ -281,10 +311,14 @@ export function getRankedData(col = sortColumn, asc = sortAscending) {
       ajustePontos: adj.pontos || 0,
       ajusteMotivo: adj.motivo || '',
       pontosCategorias: 0,
-      total: adj.pontos || 0
+      total: adj.pontos || 0,
+      numCategoriasAlteradas: 0
     };
     categories.forEach(cat => {
       scoreMatrix[f.id][cat.id] = 0;
+      scoreMatrix[f.id][`raw_${cat.id}`] = 0;
+      scoreMatrix[f.id][`override_${cat.id}`] = false;
+      scoreMatrix[f.id][`override_motivo_${cat.id}`] = '';
       scoreMatrix[f.id][`fase_${cat.id}`] = null;
     });
   });
@@ -299,10 +333,13 @@ export function getRankedData(col = sortColumn, asc = sortAscending) {
 
     placements.forEach(p => {
       if (scoreMatrix[p.equipe_id]) {
-        let finalPts = p.pontos;
+        const rawPts = p.pontos || 0;
+        scoreMatrix[p.equipe_id][`raw_${cat.id}`] = rawPts;
+        let finalPts = rawPts;
         if (catAdjustments[p.equipe_id] && catAdjustments[p.equipe_id][cat.id] !== undefined) {
           finalPts = catAdjustments[p.equipe_id][cat.id].pontos;
           scoreMatrix[p.equipe_id][`override_${cat.id}`] = true;
+          scoreMatrix[p.equipe_id][`override_motivo_${cat.id}`] = catAdjustments[p.equipe_id][cat.id].motivo || 'Ajuste manual';
         }
         scoreMatrix[p.equipe_id][cat.id] = finalPts;
         scoreMatrix[p.equipe_id].pontosCategorias += finalPts;
@@ -319,12 +356,30 @@ export function getRankedData(col = sortColumn, asc = sortAscending) {
         if (catAdjustments[fedId][cat.id] !== undefined && !scoreMatrix[fedId][`override_${cat.id}`]) {
           const adjPts = catAdjustments[fedId][cat.id].pontos;
           const oldPts = scoreMatrix[fedId][cat.id] || 0;
+          scoreMatrix[fedId][`raw_${cat.id}`] = oldPts;
           scoreMatrix[fedId][cat.id] = adjPts;
           scoreMatrix[fedId].pontosCategorias += (adjPts - oldPts);
           scoreMatrix[fedId].total += (adjPts - oldPts);
           scoreMatrix[fedId][`override_${cat.id}`] = true;
+          scoreMatrix[fedId][`override_motivo_${cat.id}`] = catAdjustments[fedId][cat.id].motivo || 'Ajuste manual';
+          if (!scoreMatrix[fedId][`fase_${cat.id}`]) {
+            scoreMatrix[fedId][`fase_${cat.id}`] = 'Pontos Ajustados';
+          }
         }
       });
+    }
+  });
+
+  // Contabiliza número total de categorias alteradas por federação
+  feds.forEach(f => {
+    let count = 0;
+    categories.forEach(cat => {
+      if (scoreMatrix[f.id] && scoreMatrix[f.id][`override_${cat.id}`]) {
+        count++;
+      }
+    });
+    if (scoreMatrix[f.id]) {
+      scoreMatrix[f.id].numCategoriasAlteradas = count;
     }
   });
 
@@ -399,6 +454,11 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
           ${top2 ? top2.total : 0} <span style="font-size: 0.85rem; color: var(--text-muted);">pontos</span>
           ${window.auth?.isAdmin() && top2 ? `<span style="font-size: 0.85rem; color: #028090; margin-left: 4px;">✏️</span>` : ''}
         </div>
+        ${top2 && top2.numCategoriasAlteradas > 0 ? `
+          <div style="font-size: 0.72rem; font-weight: 800; color: #b45309; margin-top: 3px;" title="${top2.numCategoriasAlteradas} categorias com valor alterado">
+            ✏️ ${top2.numCategoriasAlteradas} ${top2.numCategoriasAlteradas === 1 ? 'categoria alterada' : 'categorias alteradas'}
+          </div>
+        ` : ''}
       </div>
 
       <!-- 1º LUGAR (OURO - CAMPEÃO) -->
@@ -416,6 +476,11 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
           ${top1 ? top1.total : 0} <span style="font-size: 0.9rem; color: var(--text-muted);">pontos</span>
           ${window.auth?.isAdmin() && top1 ? `<span style="font-size: 0.95rem; color: #b45309; margin-left: 4px;">✏️</span>` : ''}
         </div>
+        ${top1 && top1.numCategoriasAlteradas > 0 ? `
+          <div style="font-size: 0.74rem; font-weight: 800; color: #b45309; margin-top: 3px;" title="${top1.numCategoriasAlteradas} categorias com valor alterado">
+            ✏️ ${top1.numCategoriasAlteradas} ${top1.numCategoriasAlteradas === 1 ? 'categoria alterada' : 'categorias alteradas'}
+          </div>
+        ` : ''}
       </div>
 
       <!-- 3º LUGAR (BRONZE) -->
@@ -433,6 +498,11 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
           ${top3 ? top3.total : 0} <span style="font-size: 0.85rem; color: var(--text-muted);">pontos</span>
           ${window.auth?.isAdmin() && top3 ? `<span style="font-size: 0.85rem; color: #028090; margin-left: 4px;">✏️</span>` : ''}
         </div>
+        ${top3 && top3.numCategoriasAlteradas > 0 ? `
+          <div style="font-size: 0.72rem; font-weight: 800; color: #b45309; margin-top: 3px;" title="${top3.numCategoriasAlteradas} categorias com valor alterado">
+            ✏️ ${top3.numCategoriasAlteradas} ${top3.numCategoriasAlteradas === 1 ? 'categoria alterada' : 'categorias alteradas'}
+          </div>
+        ` : ''}
       </div>
     </div>
     ` : `
@@ -498,8 +568,13 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
                     <img src="assets/federations/${item.id}.jpg" alt="${item.uf}" onerror="if (!this.dataset.triedPng) { this.dataset.triedPng = '1'; this.src='assets/federations/${item.id}.png'; } else if (!this.dataset.triedSvg) { this.dataset.triedSvg = '1'; this.src='assets/federations/${item.id}.svg'; } else { this.onerror=null; this.src='assets/logo.jpg'; }" style="width: 32px; height: 24px; border-radius: 3px; object-fit: contain; box-shadow: 0 1px 2px rgba(0,0,0,0.18); background: #ffffff; padding: 1px; flex-shrink: 0;">
                     <div>
                       <strong style="color: var(--accent-dark-blue); font-size: 0.9rem; white-space: nowrap;">${item.nome}</strong>
-                      <div style="font-size: 0.7rem; color: var(--text-muted); display: flex; align-items: center; gap: 6px;">
+                      <div style="font-size: 0.7rem; color: var(--text-muted); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 2px;">
                         <span>${item.uf} • Região ${item.regiao}</span>
+                        ${item.numCategoriasAlteradas > 0 ? `
+                          <span style="background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; padding: 1px 6px; border-radius: 3px; font-weight: 800; font-size: 0.65rem; display: inline-flex; align-items: center; gap: 3px;" title="${item.numCategoriasAlteradas} categoria(s) com valor de pontuação alterado manualmente">
+                            ✏️ ${item.numCategoriasAlteradas} ${item.numCategoriasAlteradas === 1 ? 'cat. alterada' : 'cats. alteradas'}
+                          </span>
+                        ` : ''}
                         ${hasAdj ? `
                           <span style="background: ${item.ajustePontos < 0 ? '#fee2e2' : '#dcfce7'}; color: ${item.ajustePontos < 0 ? '#991b1b' : '#166534'}; padding: 1px 6px; border-radius: 3px; font-weight: 800; font-size: 0.65rem;" title="${item.ajusteMotivo || 'Ajuste de pontos'}">
                             ${item.ajustePontos > 0 ? '+' : ''}${item.ajustePontos} pts (${item.ajustePontos < 0 ? 'Penalidade' : 'Ajuste'})
@@ -511,6 +586,7 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
                 </td>
                 ${categories.map(cat => {
                   const pts = item[cat.id];
+                  const rawPts = item[`raw_${cat.id}`] !== undefined ? item[`raw_${cat.id}`] : 0;
                   const fase = item[`fase_${cat.id}`];
                   const isOverridden = Boolean(item[`override_${cat.id}`]);
                   const isBye = /bye/i.test(fase || '');
@@ -528,16 +604,38 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
                   else if (isBye) { badgeBg = 'rgba(2, 128, 144, 0.12)'; badgeColor = '#004b57'; }
 
                   return `
-                    <td style="text-align: center; vertical-align: middle; ${isAdmin ? 'cursor: pointer;' : ''} ${isOverridden ? 'background: rgba(245, 158, 11, 0.08);' : ''}"
-                        ${isAdmin ? `onclick="window.handleEditCategoryPoints('${item.id}', '${item.nome.replace(/'/g, "\\'")}', '${cat.id}', '${cat.nome.replace(/'/g, "\\'")}', ${pts})" title="Clique para editar a pontuação de ${item.nome} na categoria ${cat.nome}"` : ''}>
-                      ${pts > 0 ? `
-                        <div style="font-weight: 800; color: ${isOverridden ? '#d97706' : 'var(--primary)'}; font-size: 0.92rem; display: inline-flex; align-items: center; justify-content: center; gap: 3px;">
+                    <td style="text-align: center; vertical-align: middle; ${isAdmin ? 'cursor: pointer;' : ''} ${isOverridden ? 'background: rgba(254, 243, 199, 0.6); border: 1.5px solid #f59e0b;' : ''}"
+                        ${isAdmin ? `onclick="window.handleEditCategoryPoints('${item.id}', '${item.nome.replace(/'/g, "\\'")}', '${cat.id}', '${cat.nome.replace(/'/g, "\\'")}', ${pts})" title="Clique para editar a pontuação de ${item.nome} na categoria ${cat.nome}${isOverridden ? ' (Valor Alterado)' : ''}"` : ''}>
+                      ${isOverridden ? `
+                        <!-- DESTAQUE CLARO DO VALOR ALTERADO -->
+                        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;">
+                          <div style="font-weight: 900; color: #b45309; font-size: 1.05rem; display: inline-flex; align-items: center; justify-content: center; gap: 2px;">
+                            <span>${pts}</span>
+                            <span style="font-size: 0.68rem; font-weight: 800; color: #b45309;">${pts === 1 ? 'pt' : 'pts'}</span>
+                            ${isAdmin ? '<span style="font-size: 0.72rem; color: #d97706; margin-left: 2px;" title="Clique para editar valor">✏️</span>' : ''}
+                          </div>
+                          <div style="display: inline-block; font-size: 0.65rem; font-weight: 800; background: #fef3c7; color: #92400e; border: 1.5px solid #f59e0b; padding: 1px 6px; border-radius: 4px; white-space: nowrap; max-width: 90px; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 2px rgba(245, 158, 11, 0.2);" title="${item[`override_motivo_${cat.id}`] || 'Ajuste manual da categoria'} (Original: ${rawPts} pts)">
+                            ✏️ Alterado
+                          </div>
+                          ${rawPts !== pts ? `
+                            <div style="font-size: 0.62rem; color: #94a3b8; text-decoration: line-through; line-height: 1;" title="Pontuação original pelo chaveamento">
+                              orig: ${rawPts}
+                            </div>
+                          ` : ''}
+                          ${fase ? `
+                            <div style="font-size: 0.62rem; color: #64748b; line-height: 1.1; margin-top: 1px;" title="Fase: ${fase}">
+                              (${fase})
+                            </div>
+                          ` : ''}
+                        </div>
+                      ` : pts > 0 ? `
+                        <div style="font-weight: 800; color: var(--primary); font-size: 0.92rem; display: inline-flex; align-items: center; justify-content: center; gap: 3px;">
                           <span>${pts}</span>
                           <span style="font-size: 0.65rem; font-weight: 600; color: var(--text-muted);">${pts === 1 ? 'pt' : 'pts'}</span>
-                          ${isAdmin ? '<span style="font-size: 0.72rem; color: #f59e0b;" title="Clique para alterar">✏️</span>' : ''}
+                          ${isAdmin ? '<span style="font-size: 0.72rem; color: #94a3b8; opacity: 0.6;" title="Clique para alterar">✏️</span>' : ''}
                         </div>
-                        <div style="display: inline-block; font-size: 0.65rem; font-weight: 700; background: ${isOverridden ? '#fef3c7' : badgeBg}; color: ${isOverridden ? '#92400e' : badgeColor}; border: ${isOverridden ? '1px dashed #f59e0b' : 'none'}; padding: 1px 5px; border-radius: 4px; white-space: nowrap; max-width: 86px; overflow: hidden; text-overflow: ellipsis; margin-top: 2px;" title="${fase || ''}${isOverridden ? ' (Ajustado manual)' : ''}">
-                          ${isOverridden ? '✏️ ' + (fase || 'Ajustado') : (fase || '1ª Fase')}
+                        <div style="display: inline-block; font-size: 0.65rem; font-weight: 700; background: ${badgeBg}; color: ${badgeColor}; padding: 1px 5px; border-radius: 4px; white-space: nowrap; max-width: 86px; overflow: hidden; text-overflow: ellipsis; margin-top: 2px;" title="${fase || ''}">
+                          ${fase || '1ª Fase'}
                         </div>
                       ` : `
                         <div style="display: flex; flex-direction: column; align-items: center; justify-content: center;">
@@ -555,6 +653,11 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
                     <span style="font-size: 0.75rem; color: var(--primary); font-weight: 700;">${item.total === 1 ? 'pt' : 'pts'}</span>
                     ${isAdmin ? '<span style="font-size: 0.8rem; color: #028090; margin-left: 2px;" title="Editar pontuação total">✏️</span>' : ''}
                   </div>
+                  ${item.numCategoriasAlteradas > 0 ? `
+                    <div style="font-size: 0.66rem; font-weight: 800; color: #b45309; margin-top: 2px;" title="${item.numCategoriasAlteradas} categorias com pontuação alterada manualmente">
+                      (${item.numCategoriasAlteradas} ${item.numCategoriasAlteradas === 1 ? 'cat. alterada' : 'cats. alteradas'})
+                    </div>
+                  ` : ''}
                   ${hasAdj ? `
                     <div style="font-size: 0.68rem; font-weight: 800; color: ${item.ajustePontos < 0 ? '#dc2626' : '#16a34a'};" title="${item.ajusteMotivo || ''}">
                       (${item.ajustePontos > 0 ? '+' : ''}${item.ajustePontos} penalidade/ajuste)
