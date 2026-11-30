@@ -6,13 +6,13 @@ import { renderDashboard } from './modules/dashboard.js';
 import { initCategoryView, renderCategoryView } from './modules/categoryView.js';
 import { initBracketView, renderBracket } from './modules/bracketView.js';
 import { initRankingView, renderRanking } from './modules/rankingView.js';
-// import { initSeedView, renderSeedView } from './modules/seedView.js'; // Menu removido
+import { initSeedView, renderSeedView } from './modules/seedView.js';
 import { initTeamsAthletesView, renderTeamsAthletes } from './modules/teamsAthletesView.js';
 import { initConfigView, renderConfig } from './modules/configView.js';
 import { initReportView, renderReportView } from './modules/reportView.js';
 import { openMatchModal, openScheduleModal, openConfigureFirstRoundModal, openEditFirstRoundCardModal } from './modules/modal.js';
 
-const GUEST_ALLOWED_TABS = ['chaveamento', 'ranking', 'atletas', 'relatorios'];
+const GUEST_ALLOWED_TABS = ['chaveamento', 'ranking', 'atletas', 'relatorios', 'cabecas'];
 let activeTab = 'home';
 
 export function updateNavTabsAccess() {
@@ -93,6 +93,7 @@ function renderCurrentView() {
     else if (activeTab === 'atletas' || activeTab === 'cadastro') renderTeamsAthletes();
     else if (activeTab === 'chaveamento') renderBracket();
     else if (activeTab === 'ranking') renderRanking();
+    else if (activeTab === 'cabecas' || activeTab === 'cabeca-chave') renderSeedView();
     else if (activeTab === 'relatorios') renderReportView();
     else if (activeTab === 'configuracoes') renderConfig();
   } catch (err) {
@@ -130,7 +131,7 @@ function initApp() {
   // Inicializa submódulos de eventos
   initCategoryView();
   initBracketView();
-  // initSeedView(); // Menu removido
+  initSeedView();
   initRankingView();
   initReportView();
   initTeamsAthletesView();

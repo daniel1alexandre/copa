@@ -54,7 +54,7 @@ export function initSeedView() {
 }
 
 export function renderSeedView() {
-  const container = document.getElementById('view-cabeca-chave');
+  const container = document.getElementById('view-cabecas') || document.getElementById('view-cabeca-chave');
   if (!container) return;
 
   const categories = store.getActiveCategories();
@@ -74,7 +74,7 @@ export function renderSeedView() {
             </span>
           </div>
           <p style="margin: 0; font-size: 13.5px; opacity: 0.9; max-width: 820px; line-height: 1.5;">
-            Definição e ordenação dos <strong>6 Primeiros Estados Cabeças de Chave</strong> com base no regulamento oficial da Confederação Brasileira de Tênis.
+            Cálculo oficial dos <strong>Cabeças de Chave</strong> pela soma dos rankings CBT dos <strong>2 melhores homens</strong> e das <strong>2 melhores mulheres</strong> de cada federação conforme a lista de atletas inscritos.
           </p>
         </div>
 
@@ -92,7 +92,7 @@ export function renderSeedView() {
         </div>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; font-size: 12.5px; color: #475569; line-height: 1.45;">
           <div style="background: #f8fafc; padding: 10px 14px; border-radius: 8px; border-left: 3px solid #028090;">
-            <strong style="color: #0f172a;">I – Soma dos Rankings:</strong> Considera-se a soma das posições de ranking dos <strong>2 melhores atletas femininos</strong> e dos <strong>2 melhores atletas masculinos</strong> de cada federação.
+            <strong style="color: #0f172a;">I – Soma dos Rankings CBT:</strong> Considera-se a soma das posições de ranking dos <strong>2 melhores homens (masculino)</strong> e das <strong>2 melhores mulheres (feminino)</strong> com ranking CBT de cada federação.
           </div>
           <div style="background: #f8fafc; padding: 10px 14px; border-radius: 8px; border-left: 3px solid #ffb703;">
             <strong style="color: #0f172a;">II – Critério de Desempate:</strong> Em caso de empate na soma, utiliza-se a <strong>classificação final na Copa das Federações do ano anterior</strong> (SP 1º, RJ 2º, PR 3º, SC 4º, RS 5º, MG 6º, BA 7º, DF 8º).
@@ -478,7 +478,7 @@ function renderSingleCategoryDetailed(category) {
               <!-- Feminino -->
               <div style="background: #fdf2f8; padding: 8px 10px; border-radius: 8px; border: 1px solid #fbcfe8;">
                 <div style="font-size: 11px; font-weight: 700; color: #db2777; margin-bottom: 4px; display: flex; justify-content: space-between;">
-                  <span>👩 Melhores Feminino:</span>
+                  <span>👩 2 Melhores Mulheres (Feminino):</span>
                   <span>${displayRankedItem.femRankedCount} ranqueada(s)</span>
                 </div>
                 <div style="font-size: 11.5px; color: #1e293b; line-height: 1.4;">
@@ -490,7 +490,7 @@ function renderSingleCategoryDetailed(category) {
               <!-- Masculino -->
               <div style="background: #eff6ff; padding: 8px 10px; border-radius: 8px; border: 1px solid #bfdbfe;">
                 <div style="font-size: 11px; font-weight: 700; color: #2563eb; margin-bottom: 4px; display: flex; justify-content: space-between;">
-                  <span>👨 Melhores Masculino:</span>
+                  <span>👨 2 Melhores Homens (Masculino):</span>
                   <span>${displayRankedItem.mascRankedCount} ranqueado(s)</span>
                 </div>
                 <div style="font-size: 11.5px; color: #1e293b; line-height: 1.4;">
@@ -737,9 +737,9 @@ function renderSingleCategoryDetailed(category) {
             <tr style="background: #f1f5f9; color: #475569; font-weight: 700; border-bottom: 2px solid #e2e8f0;">
               <th style="padding: 12px 14px; width: 60px; text-align: center;">Pos</th>
               <th style="padding: 12px 14px;">Federação</th>
-              <th style="padding: 12px 14px;">2 Melhores Feminino</th>
-              <th style="padding: 12px 14px;">2 Melhores Masculino</th>
-              <th style="padding: 12px 14px; text-align: center;">Soma Rankings</th>
+              <th style="padding: 12px 14px;">2 Melhores Mulheres (Feminino)</th>
+              <th style="padding: 12px 14px;">2 Melhores Homens (Masculino)</th>
+              <th style="padding: 12px 14px; text-align: center;">Pontuação CBT (Soma)</th>
               <th style="padding: 12px 14px; text-align: center;">Ano Anterior</th>
               <th style="padding: 12px 14px; text-align: center;">Status</th>
             </tr>
