@@ -133,7 +133,7 @@ class AuthService {
 
     return {
       success: false,
-      message: 'Usuário ou senha incorretos! Use Usuário: "Baumann" (ou "admin") e Senha: "Daniel0306".'
+      message: 'Usuário ou senha incorretos! Verifique os dados digitados.'
     };
   }
 
@@ -295,7 +295,7 @@ function renderAuthPortalElement() {
               type="text" 
               id="portal-username" 
               class="portal-input" 
-              placeholder="Digite 'Baumann' ou 'admin'" 
+              placeholder="Digite seu usuário" 
               value="" 
               autocomplete="off"
             >
@@ -311,7 +311,7 @@ function renderAuthPortalElement() {
               type="password" 
               id="portal-password" 
               class="portal-input" 
-              placeholder="Digite a senha (ex: Daniel0306)" 
+              placeholder="Digite sua senha" 
               autocomplete="current-password"
               required
             >
@@ -321,15 +321,8 @@ function renderAuthPortalElement() {
           </div>
         </div>
 
-        <div class="portal-options-row" style="justify-content: flex-end; margin-bottom: 0.6rem;">
+        <div class="portal-options-row" style="justify-content: flex-end; margin-bottom: 1rem;">
           <span class="portal-security-badge">🛡️ Acesso Seguro CBT</span>
-        </div>
-
-        <!-- DICA DE ACESSO ADMINISTRADOR CBT -->
-        <div style="background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(14, 165, 233, 0.35); border-radius: 8px; padding: 0.65rem 0.9rem; margin-bottom: 0.95rem; font-size: 0.82rem; color: #7dd3fc; line-height: 1.45; text-align: left;">
-          🔑 <strong>Acesso Administrador CBT:</strong><br>
-          • Usuário: <strong>Baumann</strong> (ou <strong>admin</strong>)<br>
-          • Senha: <strong>Daniel0306</strong> (ou <strong>admin123</strong>)
         </div>
 
         <button type="submit" id="portal-btn-submit" class="portal-btn-primary">
