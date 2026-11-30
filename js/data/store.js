@@ -751,18 +751,10 @@ class AppStore {
     if (!this.state.categoryByes) {
       this.state.categoryByes = {};
     }
-    if (Array.isArray(this.state.categoryByes[categoryId]) && this.state.categoryByes[categoryId].length > 0) {
+    if (Array.isArray(this.state.categoryByes[categoryId])) {
       return this.state.categoryByes[categoryId];
     }
-    if (this.state.categoryByesCleared && this.state.categoryByesCleared[categoryId]) {
-      return [];
-    }
-    // Por padrão, os cabeças de chave ocupam as vagas de BYE até o limite de BYEs da categoria
-    const feds = this.getCategoryParticipatingFeds(categoryId);
-    const numByes = Math.max(0, 32 - feds.length);
-    if (numByes === 0) return [];
-    const seeds = this.getCategorySeeds(categoryId).filter(Boolean);
-    return seeds.slice(0, numByes);
+    return [];
   }
 
   syncCategoryByesFromSeeds(categoryId, updateBracket = true) {
@@ -1085,8 +1077,8 @@ class AppStore {
     if (game.fase === '1ª Fase') {
       const currentTeamAId = slot === 'A' ? (isByeChosen ? null : (newTeam?.id || null)) : game.lado_a?.id;
       const currentTeamBId = slot === 'B' ? (isByeChosen ? null : (newTeam?.id || null)) : game.lado_b?.id;
-      const isBye = isByeChosen || (!currentTeamAId && Boolean(currentTeamBId)) || (Boolean(currentTeamAId) && !currentTeamBId);
-      const byeSlot = isByeChosen ? slot : (isBye ? (!currentTeamBId ? 'B' : 'A') : 'B');
+      const isBye = isByeChosen;
+      const byeSlot = isByeChosen ? slot : 'B';
       return this.updateFirstRoundMatch(categoryId, gameCode, currentTeamAId, currentTeamBId, isBye, byeSlot);
     }
 
@@ -1176,10 +1168,12 @@ class AppStore {
     });
 
     for (const item of matchups) {
-      const isBye = Boolean(item.isBye || (item.teamAId && !item.teamBId) || (!item.teamAId && item.teamBId));
-      const byeSlot = item.byeSlot || ((!item.teamBId) ? 'B' : ((!item.teamAId) ? 'A' : 'B'));
-      const teamA = (isBye && byeSlot === 'A') ? null : (item.teamAId ? this.getFederation(item.teamAId) : null);
-      const teamB = (isBye && byeSlot === 'B') ? null : (item.teamBId ? this.getFederation(item.teamBId) : null);
+      const isByeA = item.teamAId === 'bye' || item.teamAId === 'BYE';
+      const isByeB = item.teamBId === 'bye' || item.teamBId === 'BYE';
+      const isBye = Boolean(item.isBye || isByeA || isByeB);
+      const byeSlot = item.byeSlot || (isByeA ? 'A' : 'B');
+      const teamA = (isBye && byeSlot === 'A') ? null : (item.teamAId && !isByeA ? this.getFederation(item.teamAId) : null);
+      const teamB = (isBye && byeSlot === 'B') ? null : (item.teamBId && !isByeB ? this.getFederation(item.teamBId) : null);
       
       const oldTeamId = oldByesMap[item.code];
       let newTeamId = null;
@@ -1516,6 +1510,72 @@ class AppStore {
 
     this.save(true, `Confrontos da categoria ${categoryId} limpos para montagem manual`);
     return { success: true };
+  }
+
+  removeAllByes(categoryId = null) {
+    const categoriesToProcess = categoryId 
+      ? [this.state.categories.find(c => c.id === categoryId)].filter(Boolean)
+      : this.state.categories;
+
+    if (!this.state.categoryByes) this.state.categoryByes = {};
+    if (!this.state.categoryByesCleared) this.state.categoryByesCleared = {};
+
+    categoriesToProcess.forEach(cat => {
+      this.state.categoryByes[cat.id] = [];
+      this.state.categoryByesCleared[cat.id] = true;
+
+      const games = this.getGames(cat.id);
+      if (!Array.isArray(games)) return;
+
+      games.forEach(g => {
+        if (g.fase === '1ª Fase') {
+          const hadByeA = g.lado_a?.id === 'bye' || g.lado_a?.id === 'BYE';
+          const hadByeB = g.lado_b?.id === 'bye' || g.lado_b?.id === 'BYE';
+          if (hadByeA) g.lado_a = null;
+          if (hadByeB) g.lado_b = null;
+
+          const wasByeMatch = Boolean(g.is_bye || hadByeA || hadByeB);
+          g.is_bye = false;
+          g.bye_slot = null;
+
+          // Se o jogo era BYE ou se ficou sem duas equipes completas, reseta avanço
+          if (wasByeMatch || (!g.lado_a || !g.lado_b)) {
+            g.vencedor_id = null;
+            g.perdedor_id = null;
+            g.vitorias_a = 0;
+            g.vitorias_b = 0;
+            g.placar_a = 0;
+            g.placar_b = 0;
+            g.placar_confronto = '';
+            g.placar_jogo1 = ''; g.resultado_jogo1 = null;
+            g.placar_jogo2 = ''; g.resultado_jogo2 = null;
+            g.placar_jogo3 = ''; g.resultado_jogo3 = null;
+            g.status = (g.lado_a && g.lado_b) ? 'em espera' : 'aguardando';
+          }
+        } else {
+          // Nas fases seguintes (Oitavas, Quartas, Semis, Finais e Repescagens)
+          g.lado_a = null;
+          g.lado_b = null;
+          g.is_bye = false;
+          g.bye_slot = null;
+          g.vencedor_id = null;
+          g.perdedor_id = null;
+          g.vitorias_a = 0;
+          g.vitorias_b = 0;
+          g.placar_a = 0;
+          g.placar_b = 0;
+          g.placar_confronto = '';
+          g.placar_jogo1 = ''; g.resultado_jogo1 = null;
+          g.placar_jogo2 = ''; g.resultado_jogo2 = null;
+          g.placar_jogo3 = ''; g.resultado_jogo3 = null;
+          g.status = 'aguardando';
+        }
+      });
+    });
+
+    const msg = categoryId ? `Confrontos de BYE da categoria ${categoryId} removidos` : 'Todos os confrontos de BYE foram removidos';
+    this.save(true, msg);
+    return { success: true, message: msg };
   }
 
   resetAllData() {

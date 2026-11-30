@@ -197,10 +197,14 @@ export function openMatchModal(gameCode, categoryId = 'prof') {
       const teamAId = document.getElementById('edit-side-a').value || null;
       const teamBId = document.getElementById('edit-side-b').value || null;
       const chkBye = document.getElementById('edit-is-bye').checked;
-      const isBye = Boolean(chkBye || (teamAId && !teamBId) || (!teamAId && teamBId));
-      const byeSlot = (!teamBId) ? 'B' : (!teamAId ? 'A' : 'B');
+      const isByeA = teamAId === 'BYE' || teamAId === 'bye';
+      const isByeB = teamBId === 'BYE' || teamBId === 'bye';
+      const isBye = Boolean(chkBye || isByeA || isByeB);
+      const byeSlot = isByeA ? 'A' : (isByeB ? 'B' : ((!teamBId) ? 'B' : (!teamAId ? 'A' : 'B')));
+      const effectiveTeamAId = isByeA ? null : teamAId;
+      const effectiveTeamBId = isByeB ? null : teamBId;
 
-      const res = store.updateFirstRoundMatch(categoryId, gameCode, teamAId, isBye ? null : teamBId, isBye, byeSlot);
+      const res = store.updateFirstRoundMatch(categoryId, gameCode, effectiveTeamAId, isBye ? null : effectiveTeamBId, isBye, byeSlot);
       if (res.success) {
         toast.show({
           title: 'Confronto Atualizado',
@@ -412,7 +416,10 @@ export function openConfigureFirstRoundModal(categoryId = 'prof') {
 
       <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1.25rem; flex-wrap: wrap; gap: 0.5rem;">
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-          <button type="button" class="btn btn-outline btn-sm" style="color: #dc2626; border-color: #fca5a5; background: #fef2f2;" onclick="window.handleClearCategoryMatchups('${categoryId}')">
+          <button type="button" class="btn btn-outline btn-sm" style="color: #dc2626; border-color: #fca5a5; background: #fef2f2; font-weight: 700;" onclick="window.handleRemoveAllByes('${categoryId}')">
+            🚫 Remover Todos os Confrontos de BYE
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" style="color: #b91c1c; border-color: #cbd5e1;" onclick="window.handleClearCategoryMatchups('${categoryId}')">
             🧹 Limpar Todos os Confrontos Desta Categoria
           </button>
           <button type="button" class="btn btn-outline btn-sm" onclick="window.handleResetDefaultSeeds('${categoryId}')">
@@ -838,6 +845,16 @@ export function openConfigureFirstRoundModal(categoryId = 'prof') {
     window.renderFirstRoundStateList();
   };
 
+  window.handleRemoveAllByes = (catId) => {
+    if (confirm('Deseja remover todos os confrontos de BYE desta categoria e liberar os confrontos para organização manual?')) {
+      store.removeAllByes(catId);
+      toast.show({ title: 'BYEs Removidos', message: 'Todos os confrontos de BYE foram removidos com sucesso.', type: 'success' });
+      openConfigureFirstRoundModal(catId);
+      if (window.renderBracket) window.renderBracket();
+      if (window.renderSchedule) window.renderSchedule();
+    }
+  };
+
   window.handleClearCategoryMatchups = (catId) => {
     if (confirm('Deseja limpar todos os confrontos da 1ª rodada desta categoria para preencher 100% manualmente?')) {
       store.clearCategoryMatchups(catId);
@@ -869,10 +886,10 @@ export function openConfigureFirstRoundModal(categoryId = 'prof') {
 
       const isByeA = rawTeamAId === 'BYE' || rawTeamAId === 'bye';
       const isByeB = rawTeamBId === 'BYE' || rawTeamBId === 'bye';
-      const isBye = Boolean(chkBye || isByeA || isByeB || (!rawTeamBId && rawTeamAId) || (!rawTeamAId && rawTeamBId));
+      const isBye = Boolean(chkBye || isByeA || isByeB);
       const teamAId = isByeA ? null : (rawTeamAId || null);
       const teamBId = isByeB ? null : (rawTeamBId || null);
-      const byeSlot = isByeA ? 'A' : (isByeB ? 'B' : ((!rawTeamBId) ? 'B' : (!rawTeamAId ? 'A' : 'B')));
+      const byeSlot = isByeA ? 'A' : (isByeB ? 'B' : 'B');
 
       matchups.push({
         code,
@@ -1216,12 +1233,15 @@ export function openEditFirstRoundCardModal(gameCode, categoryId = 'prof') {
       const selB = document.getElementById('card-edit-side-b');
       const chkBye = document.getElementById('card-edit-is-bye');
 
-      const teamAId = selA ? selA.value : null;
-      const chkByeChecked = chkBye ? chkBye.checked : false;
+      const rawTeamAId = selA ? selA.value : null;
       const rawTeamBId = selB ? selB.value : null;
-      const isByeVal = Boolean(chkByeChecked || (!rawTeamBId && teamAId) || (!teamAId && rawTeamBId));
-      const teamBId = isByeVal ? null : rawTeamBId;
-      const byeSlot = (!rawTeamBId) ? 'B' : (!teamAId ? 'A' : 'B');
+      const chkByeChecked = chkBye ? chkBye.checked : false;
+      const isByeA = rawTeamAId === 'BYE' || rawTeamAId === 'bye';
+      const isByeB = rawTeamBId === 'BYE' || rawTeamBId === 'bye';
+      const isByeVal = Boolean(chkByeChecked || isByeA || isByeB);
+      const teamAId = isByeA ? null : (rawTeamAId || null);
+      const teamBId = isByeB ? null : (rawTeamBId || null);
+      const byeSlot = isByeA ? 'A' : (isByeB ? 'B' : 'B');
 
       if (!teamAId && !teamBId && isByeVal) {
         alert('Selecione uma Federação para avançar de BYE.');

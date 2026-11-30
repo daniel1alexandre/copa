@@ -62,7 +62,7 @@ export function createGraphBracket(federations, categoryId, categoryByes = []) {
 
     // Regra específica: No confronto R17_3 o primeiro estado é o perdedor de C7 (que vinha para R17_4),
     // e o perdedor de C5 (BYE) vai para R17_4, fazendo o perdedor de C8 ficar de BYE (em categorias com 27 estados).
-    if (numByes === 5) {
+    if (numByes === 5 && hasDefinedByes) {
       if (i === 4) { // C5
         revGameNum = 4;
         revSlot = 'A';
@@ -541,7 +541,7 @@ export function createGraphBracket(federations, categoryId, categoryByes = []) {
     const loserSlot = i % 2 === 1 ? 'A' : 'B';
 
     let r17ByeSlot = null;
-    if (numByes === 5) {
+    if (numByes === 5 && hasDefinedByes) {
       if (i === 1) r17ByeSlot = 'A';
       else if (i === 4) r17ByeSlot = 'A';
       else if (i === 5) r17ByeSlot = 'A';
@@ -594,7 +594,7 @@ export function createGraphBracket(federations, categoryId, categoryByes = []) {
   // Quartas 25º-27º: R25_Q1 a R25_Q4
   for (let i = 1; i <= 4; i++) {
     let r25ByeSlot = null;
-    if (numByes === 5) {
+    if (numByes === 5 && hasDefinedByes) {
       if (i === 1) r25ByeSlot = 'A';
       else if (i === 2) r25ByeSlot = 'B';
       else if (i === 4) r25ByeSlot = 'B';
@@ -609,9 +609,9 @@ export function createGraphBracket(federations, categoryId, categoryByes = []) {
       descricao: `Quartas 25º-27º (${i})`,
       lado_a: null,
       lado_b: null,
-      is_bye: (i === 3 && numByes === 5),
+      is_bye: (i === 3 && numByes === 5 && hasDefinedByes),
       bye_slot: r25ByeSlot,
-      status: (i === 3 && numByes === 5) ? 'encerrado' : 'aguardando',
+      status: (i === 3 && numByes === 5 && hasDefinedByes) ? 'encerrado' : 'aguardando',
       proxima_fase: i <= 2 ? 'R25_SEMI_1' : 'R25_SEMI_2',
       proxima_fase_slot: i % 2 === 1 ? 'A' : 'B'
     });
@@ -684,7 +684,7 @@ export function createGraphBracket(federations, categoryId, categoryByes = []) {
     descricao: 'Semifinal 25º-27º (B)',
     lado_a: null, lado_b: null,
     is_bye: false,
-    bye_slot: numByes === 5 ? 'A' : null,
+    bye_slot: (numByes === 5 && hasDefinedByes) ? 'A' : null,
     status: 'aguardando',
     proxima_fase: 'R25_FINAL', proxima_fase_slot: 'B'
   });

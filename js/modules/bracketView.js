@@ -388,6 +388,14 @@ export function initBracketView() {
     }
   };
 
+  window.handleRemoveAllByesBracket = () => {
+    if (confirm(`Deseja remover todos os confrontos de BYE da categoria ${currentCategory} e liberar a chave para organização manual?`)) {
+      store.removeAllByes(currentCategory);
+      toast.show({ title: 'BYEs Removidos', message: 'Confrontos de BYE removidos com sucesso.', type: 'success' });
+      renderBracket();
+    }
+  };
+
   window.handleClearCurrentCategoryMatchups = () => {
     if (confirm(`Deseja limpar todos os confrontos da 1ª rodada da categoria ${currentCategory} para montagem 100% manual?`)) {
       store.clearCategoryMatchups(currentCategory);
@@ -554,7 +562,10 @@ export function renderBracket() {
       <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
         ${isAdmin ? `
           <button class="btn btn-sm" style="background: #028090; color: #ffffff; border: none; font-weight: 700; padding: 0.4rem 0.8rem;" onclick="window.handleOpenConfigureFirstRound()">
-            ✏️ Editar 1ª Rodada em Lote
+            ✏️ Definir Confrontos Manualmente
+          </button>
+          <button class="btn btn-sm" style="background: #dc2626; color: #ffffff; border: none; font-weight: 700; padding: 0.4rem 0.8rem;" onclick="window.handleRemoveAllByesBracket()">
+            🚫 Remover BYEs
           </button>
         ` : ''}
         <button class="btn btn-outline btn-sm" style="color: #ffffff; border-color: rgba(255,255,255,0.35); background: rgba(255,255,255,0.08);" onclick="window.goToCategoryManager('${currentCategory}')">
