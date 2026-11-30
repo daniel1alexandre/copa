@@ -242,6 +242,10 @@ class AppStore {
             parsed.pointAdjustments = {};
           }
 
+          if (!parsed.categoryPointsAdjustments) {
+            parsed.categoryPointsAdjustments = {};
+          }
+
           // Migração / Limpeza: Se ainda não estiver na versão de chaveamento limpo manual,
           // reseta todas as classificações e brackets das categorias para começar do zero (100% manual)
           if (!parsed._clean_manual_version || parsed._clean_manual_version < 3) {
@@ -303,6 +307,7 @@ class AppStore {
       categoryDrawnSeeds,
       pointsTable,
       pointAdjustments: {},
+      categoryPointsAdjustments: {},
       _clean_manual_version: 3,
       lastUpdated: new Date().toISOString()
     };
@@ -367,6 +372,7 @@ class AppStore {
       federations: (remoteState.federations && remoteState.federations.length > 0) ? remoteState.federations : seed.federations,
       categoryParticipants: remoteState.categoryParticipants || seed.categoryParticipants || {},
       categoryByes: remoteState.categoryByes || seed.categoryByes || {},
+      categoryPointsAdjustments: remoteState.categoryPointsAdjustments || {},
       users: (remoteState.users && remoteState.users.length > 0) ? remoteState.users : (this.state.users || seed.users)
     };
 
