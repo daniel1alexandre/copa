@@ -476,8 +476,8 @@ export function renderBracket() {
   const placements = calculateCategoryPlacements(allCategoryGames, pointsTable, participatingFeds, catByes, catSeeds);
 
   const totalPart = participatingFeds.length;
-  const numByes = Math.max(0, 32 - totalPart);
-  const realMatches = Math.max(0, totalPart - 16);
+  const activeByesCount = allCategoryGames.filter(g => g.is_bye).length;
+  const realMatches = allCategoryGames.filter(g => (g.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(g.code || '')) && g.lado_a && g.lado_b).length;
 
   // Filtra jogos de acordo com a sub-aba selecionada
   let filteredGames = [];
@@ -613,10 +613,10 @@ export function renderBracket() {
           🏛️ ${totalPart} estados participantes
         </span>
         <span style="background: rgba(16, 185, 129, 0.2); padding: 0.25rem 0.65rem; border-radius: var(--radius-xs); border: 1px solid rgba(16, 185, 129, 0.4); font-size: 0.85rem; font-weight: 700; color: #34d399;">
-          ⏩ ${numByes} vagas livres (BYEs para Oitavas)
+          ${activeByesCount > 0 ? `⏩ ${activeByesCount} BYE(s) ativos` : '🖐️ Organização 100% Manual (Livre de BYEs)'}
         </span>
         <span style="background: rgba(56, 189, 248, 0.2); padding: 0.25rem 0.65rem; border-radius: var(--radius-xs); border: 1px solid rgba(56, 189, 248, 0.4); font-size: 0.85rem; font-weight: 700; color: #38bdf8;">
-          ⚔️ ${realMatches} confrontos na 1ª fase
+          ⚔️ ${realMatches} confrontos definidos na 1ª fase
         </span>
       </div>
 
@@ -1216,7 +1216,13 @@ function renderTreeBracket(games, subtab) {
     const phasesMap = new Map();
     gameList.forEach(g => {
       let faseKey = g.fase;
-      if (['Grande Final (1º e 2º)', 'Disputa 3º Lugar', 'Finais'].includes(g.fase) || g.code === 'C31' || g.code === 'C32') {
+      if (/^C([1-9]|1[0-6])$/.test(g.code || '')) {
+        faseKey = '1ª Fase';
+      } else if (/^C(1[7-9]|2[0-4])$/.test(g.code || '')) {
+        faseKey = 'Oitavas de Final';
+      } else if (/^C(2[5-8])$/.test(g.code || '')) {
+        faseKey = 'Quartas de Final';
+      } else if (['Grande Final (1º e 2º)', 'Disputa 3º Lugar', 'Finais'].includes(g.fase) || g.code === 'C31' || g.code === 'C32') {
         faseKey = 'Finais';
       } else if (['Semifinal', 'Semifinais'].includes(g.fase) || g.code === 'C29' || g.code === 'C30') {
         faseKey = 'Semifinais';
@@ -1483,7 +1489,7 @@ function renderTeamLineupBar(game, slot, team, isSlotBye) {
 function renderMatchCard(game, quadrantType = 'left') {
   const isAdmin = Boolean(window.auth && typeof window.auth.isAdmin === 'function' && window.auth.isAdmin());
   const isBye = Boolean(game.is_bye);
-  const isFirstRound = game.fase === '1ª Fase';
+  const isFirstRound = game.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(game.code || '');
   const isCenter = quadrantType === 'center' || game.code === 'C31' || game.code === 'C32';
 
   const s = typeof store !== 'undefined' ? store : (window.store ? window.store : null);
@@ -1727,7 +1733,7 @@ function renderTableBracket(games) {
               loser = g.perdedor_id ? (g.lado_a?.id === g.perdedor_id ? teamA : teamB) : '-';
             }
 
-            const isFirstRound = g.fase === '1ª Fase';
+            const isFirstRound = g.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(g.code || '');
             const editAction = isFirstRound
               ? `window.openEditFirstRoundCardModal('${g.code}', '${g.categoria_id}')`
               : `window.openMatchScore('${g.code}', '${g.categoria_id}')`;
@@ -1788,8 +1794,8 @@ window.saveInlineCard = function(code, catId) {
     return;
   }
 
-  const isBye = Boolean(valA === 'BYE' || valB === 'BYE' || (valA && !valB) || (!valA && valB));
-  const byeSlot = (valA === 'BYE' || !valA) ? 'A' : 'B';
+  const isBye = Boolean(valA === 'BYE' || valB === 'BYE');
+  const byeSlot = valA === 'BYE' ? 'A' : 'B';
   const teamAId = (valA === 'BYE' || !valA) ? null : valA;
   const teamBId = (valB === 'BYE' || !valB) ? null : valB;
 

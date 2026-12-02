@@ -1,7 +1,7 @@
 // Armazenamento central com persistência em localStorage e reatividade
 import { INITIAL_FEDERATIONS, INITIAL_ATHLETES, CBT_OFFICIAL_ATHLETES_VERSION, getAthleteGender } from './federations.js';
 import { INITIAL_CATEGORIES, DEFAULT_POINTS_TABLE, INITIAL_COURTS, INITIAL_TOURNAMENT } from './categories.js';
-import { createGraphBracket, propagateMatchResult, revertMatchResult, updateFirstRoundMatch, propagateAllByes } from '../modules/bracketEngine.js';
+import { createGraphBracket, propagateMatchResult, revertMatchResult, updateFirstRoundMatch, propagateAllByes, normalizeCategoryGames } from '../modules/bracketEngine.js';
 
 const STORAGE_KEY = 'copa_federacoes_2026_db_v1';
 
@@ -43,142 +43,42 @@ class AppStore {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.federations && parsed.brackets) {
-          // Garante que confrontos com BYE não tenham resultados de placar
+          // Normaliza metadados (inclui correção de strings corrompidas como C15) sem gerar BYEs automáticos
           Object.values(parsed.brackets).forEach(gamesList => {
             if (Array.isArray(gamesList)) {
-              gamesList.forEach(g => {
-                if (g.is_bye) {
-                  g.placar_jogo1 = '';
-                  g.resultado_jogo1 = null;
-                  g.placar_jogo2 = '';
-                  g.resultado_jogo2 = null;
-                  g.placar_jogo3 = '';
-                  g.resultado_jogo3 = null;
-                  g.vitorias_a = 0;
-                  g.vitorias_b = 0;
-                  if (!g.vencedor_id) {
-                    g.vencedor_id = g.lado_a?.id || g.lado_b?.id || null;
+              normalizeCategoryGames(gamesList);
+              if (!parsed._no_auto_bye_version || parsed._no_auto_bye_version < 1) {
+                gamesList.forEach(g => {
+                  const hadByeA = g.lado_a?.id === 'bye' || g.lado_a?.id === 'BYE';
+                  const hadByeB = g.lado_b?.id === 'bye' || g.lado_b?.id === 'BYE';
+                  if (hadByeA) g.lado_a = null;
+                  if (hadByeB) g.lado_b = null;
+                  const wasBye = Boolean(g.is_bye || g.bye_slot || hadByeA || hadByeB);
+                  const hasPlayedScore = (g.vitorias_a > 0 || g.vitorias_b > 0 || Boolean(g.placar_jogo1));
+                  g.is_bye = false;
+                  g.bye_slot = null;
+                  if (g.fase === '1ª Fase') {
+                    if (wasBye || !hasPlayedScore) {
+                      g.vencedor_id = null;
+                      g.perdedor_id = null;
+                      g.status = (g.lado_a && g.lado_b) ? 'em espera' : 'aguardando';
+                    }
+                  } else if (!hasPlayedScore) {
+                    g.lado_a = null;
+                    g.lado_b = null;
+                    g.vencedor_id = null;
+                    g.perdedor_id = null;
+                    g.status = 'aguardando';
                   }
-                  g.status = g.vencedor_id ? 'encerrado' : 'aguardando';
-                }
-              });
-              // Para categorias com 27 estados (5 BYEs na 1ª fase: C1, C5, C9, C12, C16)
-              const c1To16 = gamesList.filter(g => g.code && /^C([1-9]|1[0-6])$/.test(g.code));
-              const numByes = c1To16.filter(g => g.is_bye).length;
-              if (numByes === 5) {
-                // Atualiza o cruzamento de C5 e C7 para R17_3 e R17_4 nos brackets salvos
-                const c5 = gamesList.find(g => g.code === 'C5');
-                const c7 = gamesList.find(g => g.code === 'C7');
-                if (c5 && c5.proxima_fase_perdedor === 'R17_3') {
-                  c5.proxima_fase_perdedor = 'R17_4';
-                  c5.proxima_fase_perdedor_slot = 'A';
-                }
-                if (c7 && c7.proxima_fase_perdedor === 'R17_4') {
-                  c7.proxima_fase_perdedor = 'R17_3';
-                  c7.proxima_fase_perdedor_slot = 'A';
-                }
-
-                const r17_4 = gamesList.find(g => g.code === 'R17_4');
-                if (r17_4) {
-                  r17_4.bye_slot = 'A';
-                  if (!r17_4.resultado_jogo1 && (!r17_4.vencedor_id || r17_4.is_bye)) {
-                    r17_4.lado_a = null;
-                  }
-                }
-
-                const r17_3 = gamesList.find(g => g.code === 'R17_3');
-                if (r17_3 && !r17_3.resultado_jogo1) {
-                  if (r17_3.is_bye && r17_3.bye_slot === 'A') {
-                    r17_3.is_bye = false;
-                    r17_3.bye_slot = null;
-                    r17_3.status = 'aguardando';
-                    r17_3.vencedor_id = null;
-                    r17_3.lado_a = null;
-                  }
-                }
-
-                // Configurações do bloco 25º-27º para categorias com 27 estados
-                const r25_q1 = gamesList.find(g => g.code === 'R25_Q1');
-                if (r25_q1) {
-                  r25_q1.bye_slot = 'A';
-                  r25_q1.proxima_fase = 'R25_SEMI_1';
-                  r25_q1.proxima_fase_slot = 'A';
-                  if (!r25_q1.resultado_jogo1 && (!r25_q1.vencedor_id || r25_q1.is_bye)) {
-                    r25_q1.lado_a = null;
-                  }
-                }
-
-                const r25_q2 = gamesList.find(g => g.code === 'R25_Q2');
-                if (r25_q2) {
-                  r25_q2.bye_slot = 'B';
-                  r25_q2.proxima_fase = 'R25_SEMI_1';
-                  r25_q2.proxima_fase_slot = 'B';
-                  if (!r25_q2.resultado_jogo1 && (!r25_q2.vencedor_id || r25_q2.is_bye)) {
-                    r25_q2.lado_b = null;
-                  }
-                }
-
-                const r25_q3 = gamesList.find(g => g.code === 'R25_Q3');
-                if (r25_q3) {
-                  r25_q3.is_bye = true;
-                  r25_q3.status = 'encerrado';
-                  r25_q3.vencedor_id = null;
-                  r25_q3.lado_a = null;
-                  r25_q3.lado_b = null;
-                }
-
-                const r25_q4 = gamesList.find(g => g.code === 'R25_Q4');
-                if (r25_q4) {
-                  r25_q4.bye_slot = 'B';
-                  r25_q4.proxima_fase = 'R25_SEMI_2';
-                  r25_q4.proxima_fase_slot = 'B';
-                  if (!r25_q4.resultado_jogo1 && (!r25_q4.vencedor_id || r25_q4.is_bye)) {
-                    r25_q4.lado_b = null;
-                  }
-                }
-
-                const r25_s1 = gamesList.find(g => g.code === 'R25_SEMI_1');
-                if (r25_s1) {
-                  r25_s1.proxima_fase = 'R25_FINAL';
-                  r25_s1.proxima_fase_slot = 'A';
-                }
-
-                const r25_s2 = gamesList.find(g => g.code === 'R25_SEMI_2');
-                if (r25_s2) {
-                  r25_s2.bye_slot = 'A';
-                  r25_s2.proxima_fase = 'R25_FINAL';
-                  r25_s2.proxima_fase_slot = 'B';
-                  if (!r25_s2.resultado_jogo1 && (!r25_s2.vencedor_id || r25_s2.is_bye)) {
-                    r25_s2.lado_a = null;
-                  }
-                }
+                });
               }
-
-              // Garante que jogos de 25º a 27º fiquem na chave reversa_25_27 e 17º a 24º em reversa_17_24
-              gamesList.forEach(g => {
-                if (g.code && g.code.startsWith('R25_')) {
-                  g.bracket = 'reversa_25_27';
-                  if (g.code.startsWith('R25_Q')) g.fase = 'Quartas de Final (25º-27º)';
-                  else if (g.code.startsWith('R25_SEMI')) g.fase = 'Semifinais (25º-27º)';
-                  else if (g.code === 'R25_FINAL') g.fase = 'Final (25º e 26º Lugar)';
-                } else if (g.bracket === 'reversa_17_27') {
-                  g.bracket = 'reversa_17_24';
-                  if (g.code && g.code.startsWith('R17_') && !g.code.includes('_Q') && !g.code.includes('_SEMI') && !g.code.includes('_FINAL') && !g.code.includes('_19')) {
-                    g.fase = '1ª Rodada (17º-24º)';
-                  } else if (g.code && g.code.startsWith('R17_Q')) {
-                    g.fase = 'Quartas de Final (17º-24º)';
-                  } else if (g.code && (g.code.includes('_SEMI'))) {
-                    g.fase = 'Semifinais (17º-24º)';
-                  } else if (g.code && (g.code.includes('_FINAL') || g.code.includes('_19LUGAR') || g.code.includes('_23LUGAR'))) {
-                    g.fase = 'Finais (17º ao 24º)';
-                  }
-                }
-              });
-
-              // Propaga automaticamente confrontos com Vaga Livre (BYE) para a próxima fase
-              propagateAllByes(gamesList);
             }
           });
+          if (!parsed._no_auto_bye_version || parsed._no_auto_bye_version < 1) {
+            parsed.categoryByes = {};
+            parsed.categoryByesCleared = {};
+            parsed._no_auto_bye_version = 1;
+          }
 
           // Garante que todas as federações tenham a propriedade imagem
           if (Array.isArray(parsed.federations)) {
@@ -373,8 +273,15 @@ class AppStore {
       categoryParticipants: remoteState.categoryParticipants || seed.categoryParticipants || {},
       categoryByes: remoteState.categoryByes || seed.categoryByes || {},
       categoryPointsAdjustments: remoteState.categoryPointsAdjustments || {},
-      users: (remoteState.users && remoteState.users.length > 0) ? remoteState.users : (this.state.users || seed.users)
+      users: (remoteState.users && remoteState.users.length > 0) ? remoteState.users : (this.state.users || seed.users),
+      _no_auto_bye_version: 1
     };
+
+    if (this.state.brackets) {
+      Object.values(this.state.brackets).forEach(gamesList => {
+        if (Array.isArray(gamesList)) normalizeCategoryGames(gamesList);
+      });
+    }
 
     if (!remoteState.athletes || remoteState.athletes.length < 2000 || remoteState._athletes_version !== CBT_OFFICIAL_ATHLETES_VERSION) {
       this.state.athletes = JSON.parse(JSON.stringify(INITIAL_ATHLETES));
@@ -945,29 +852,26 @@ class AppStore {
 
   clearCategoryResults(categoryId) {
     const games = this.getGames(categoryId);
+    normalizeCategoryGames(games);
     games.forEach(g => {
-      if (g.is_bye) {
-        g.vitorias_a = 0; g.vitorias_b = 0;
-        g.placar_jogo1 = ''; g.resultado_jogo1 = null;
-        g.placar_jogo2 = ''; g.resultado_jogo2 = null;
-        g.placar_jogo3 = ''; g.resultado_jogo3 = null;
+      g.is_bye = false;
+      g.bye_slot = null;
+      g.vitorias_a = 0; g.vitorias_b = 0;
+      g.placar_a = 0; g.placar_b = 0;
+      g.placar_confronto = '';
+      g.placar_jogo1 = ''; g.resultado_jogo1 = null;
+      g.placar_jogo2 = ''; g.resultado_jogo2 = null;
+      g.placar_jogo3 = ''; g.resultado_jogo3 = null;
+      g.vencedor_id = null; g.perdedor_id = null;
+      if (g.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(g.code || '')) {
+        g.status = (g.lado_a && g.lado_b) ? 'em espera' : 'aguardando';
       } else {
-        g.vitorias_a = 0; g.vitorias_b = 0;
-        g.placar_jogo1 = ''; g.resultado_jogo1 = null;
-        g.placar_jogo2 = ''; g.resultado_jogo2 = null;
-        g.placar_jogo3 = ''; g.resultado_jogo3 = null;
-        g.vencedor_id = null; g.perdedor_id = null;
-        if (g.fase === '1ª Fase') {
-          g.status = 'aguardando';
-        } else {
-          g.lado_a = null;
-          g.lado_b = null;
-          g.status = 'aguardando';
-        }
+        g.lado_a = null;
+        g.lado_b = null;
+        g.status = 'aguardando';
       }
     });
-    propagateAllByes(games);
-    this.save();
+    this.save(true, `Resultados da categoria ${categoryId} limpos`);
     return { success: true, message: 'Todos os resultados foram limpos!' };
   }
 
@@ -1074,7 +978,7 @@ class AppStore {
     const isByeChosen = newTeamId === 'BYE' || newTeamId === 'bye';
     const newTeam = (newTeamId && !isByeChosen) ? this.getFederation(newTeamId) : null;
 
-    if (game.fase === '1ª Fase') {
+    if (game.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(game.code || '')) {
       const currentTeamAId = slot === 'A' ? (isByeChosen ? null : (newTeam?.id || null)) : game.lado_a?.id;
       const currentTeamBId = slot === 'B' ? (isByeChosen ? null : (newTeam?.id || null)) : game.lado_b?.id;
       const isBye = isByeChosen;
@@ -1147,7 +1051,8 @@ class AppStore {
     const games = this.getGames(categoryId);
 
     // Salva snapshot para undo caso necessário
-    const r32Games = games.filter(g => g.fase === '1ª Fase');
+    const isFirstRoundCode = (g) => g.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(g.code || '');
+    const r32Games = games.filter(isFirstRoundCode);
     this.undoStack.push({
       action: 'config_first_round',
       categoryId,
@@ -1158,7 +1063,7 @@ class AppStore {
     
     // Map existing BYE games to their active team IDs so we know who to replace
     const oldByesMap = {};
-    const r32GamesForMap = games.filter(g => g.fase === '1ª Fase');
+    const r32GamesForMap = games.filter(isFirstRoundCode);
     r32GamesForMap.forEach(g => {
       if (g.is_bye) {
         let teamId = (g.lado_b && g.lado_b.id === 'bye') ? g.lado_a?.id : g.lado_b?.id;
@@ -1527,18 +1432,21 @@ class AppStore {
       const games = this.getGames(cat.id);
       if (!Array.isArray(games)) return;
 
+      normalizeCategoryGames(games);
+
+      // 1. Remove BYEs da 1ª Fase preservando confrontos e placares já jogados
       games.forEach(g => {
-        if (g.fase === '1ª Fase') {
+        if (g.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(g.code || '')) {
           const hadByeA = g.lado_a?.id === 'bye' || g.lado_a?.id === 'BYE';
           const hadByeB = g.lado_b?.id === 'bye' || g.lado_b?.id === 'BYE';
           if (hadByeA) g.lado_a = null;
           if (hadByeB) g.lado_b = null;
 
-          const wasByeMatch = Boolean(g.is_bye || hadByeA || hadByeB);
+          const wasByeMatch = Boolean(g.is_bye || g.bye_slot || hadByeA || hadByeB);
           g.is_bye = false;
           g.bye_slot = null;
 
-          // Se o jogo era BYE ou se ficou sem duas equipes completas, reseta avanço
+          // Se era confronto de BYE ou incompleto, limpa resultado/avanço mantendo a equipe restante livre
           if (wasByeMatch || (!g.lado_a || !g.lado_b)) {
             g.vencedor_id = null;
             g.perdedor_id = null;
@@ -1553,22 +1461,52 @@ class AppStore {
             g.status = (g.lado_a && g.lado_b) ? 'em espera' : 'aguardando';
           }
         } else {
-          // Nas fases seguintes (Oitavas, Quartas, Semis, Finais e Repescagens)
-          g.lado_a = null;
-          g.lado_b = null;
+          // Nas fases seguintes e chaves reversas: remove BYE e limpa lados/resultados caso não tenha sido jogo real com placar
+          const hadPlayedScore = (g.vitorias_a > 0 || g.vitorias_b > 0 || Boolean(g.placar_jogo1));
+          const wasBye = Boolean(g.is_bye || g.bye_slot);
           g.is_bye = false;
           g.bye_slot = null;
-          g.vencedor_id = null;
-          g.perdedor_id = null;
-          g.vitorias_a = 0;
-          g.vitorias_b = 0;
-          g.placar_a = 0;
-          g.placar_b = 0;
-          g.placar_confronto = '';
-          g.placar_jogo1 = ''; g.resultado_jogo1 = null;
-          g.placar_jogo2 = ''; g.resultado_jogo2 = null;
-          g.placar_jogo3 = ''; g.resultado_jogo3 = null;
-          g.status = 'aguardando';
+
+          if (wasBye || !hadPlayedScore) {
+            g.lado_a = null;
+            g.lado_b = null;
+            g.vencedor_id = null;
+            g.perdedor_id = null;
+            g.vitorias_a = 0;
+            g.vitorias_b = 0;
+            g.placar_a = 0;
+            g.placar_b = 0;
+            g.placar_confronto = '';
+            g.placar_jogo1 = ''; g.resultado_jogo1 = null;
+            g.placar_jogo2 = ''; g.resultado_jogo2 = null;
+            g.placar_jogo3 = ''; g.resultado_jogo3 = null;
+            g.status = 'aguardando';
+          }
+        }
+      });
+
+      // 2. Repropaga apenas vencedores e perdedores de jogos reais decididos (sem BYEs)
+      games.forEach(g => {
+        if (g.status === 'encerrado' && g.vencedor_id && !g.is_bye) {
+          const winTeam = g.lado_a?.id === g.vencedor_id ? g.lado_a : (g.lado_b?.id === g.vencedor_id ? g.lado_b : null);
+          const loseTeam = g.lado_a?.id === g.vencedor_id ? g.lado_b : g.lado_a;
+
+          if (winTeam && g.proxima_fase) {
+            const nextGame = games.find(t => t.code === g.proxima_fase);
+            if (nextGame) {
+              if (g.proxima_fase_slot === 'A') nextGame.lado_a = winTeam;
+              else if (g.proxima_fase_slot === 'B') nextGame.lado_b = winTeam;
+              if (nextGame.lado_a && nextGame.lado_b && nextGame.status === 'aguardando') nextGame.status = 'em espera';
+            }
+          }
+          if (loseTeam && g.proxima_fase_perdedor) {
+            const revGame = games.find(t => t.code === g.proxima_fase_perdedor);
+            if (revGame) {
+              if (g.proxima_fase_perdedor_slot === 'A') revGame.lado_a = loseTeam;
+              else if (g.proxima_fase_perdedor_slot === 'B') revGame.lado_b = loseTeam;
+              if (revGame.lado_a && revGame.lado_b && revGame.status === 'aguardando') revGame.status = 'em espera';
+            }
+          }
         }
       });
     });

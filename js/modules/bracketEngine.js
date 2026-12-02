@@ -747,59 +747,71 @@ export function createGraphBracket(federations, categoryId, categoryByes = []) {
 }
 
 // Verifica se um determinado slot ('A' ou 'B') de um confronto é uma VAGA LIVRE (BYE)
+// Somente quando o próprio confronto estiver explicitamente marcado como BYE pelo administrador.
 export function isSlotVagaLivre(games, game, slot) {
-  if (game.bye_slot === slot) return true;
-
-  // 1. Na 1ª Fase (C1 a C16)
-  if (game.fase === '1ª Fase') {
-    if (game.bye_slot) {
-      return game.bye_slot === slot;
-    }
-    if (game.is_bye) {
-      if (slot === 'A') return !game.lado_a && Boolean(game.lado_b);
-      if (slot === 'B') return !game.lado_b && Boolean(game.lado_a);
-    }
-    return false;
+  if (!game || !game.is_bye) return false;
+  if (game.bye_slot) {
+    return game.bye_slot === slot;
   }
-
-  // 2. Nas demais fases (Oitavas, Quartas, Semis, Finais e Repescagens)
-  // (a) Origem de perdedor (Chaves reversas / repescagem)
-  const loserSources = games.filter(s => s.proxima_fase_perdedor === game.code);
-  let matchLoser = loserSources.find(s => s.proxima_fase_perdedor_slot === slot);
-  if (!matchLoser && loserSources.length > 0 && !loserSources.some(s => s.proxima_fase_perdedor_slot)) {
-    const idx = slot === 'A' ? 0 : 1;
-    matchLoser = loserSources[idx];
-  }
-
-  if (matchLoser) {
-    // Se o jogo de origem encerrou como BYE ou já possui bye_slot, ele NÃO produz perdedor.
-    // Logo, este slot que aguarda o perdedor é uma VAGA LIVRE (BYE)!
-    if (matchLoser.is_bye || matchLoser.bye_slot) {
-      return true;
-    }
-    return false;
-  }
-
-  // (b) Origem de vencedor
-  const winnerSources = games.filter(s => s.proxima_fase === game.code);
-  let matchWinner = winnerSources.find(s => s.proxima_fase_slot === slot);
-  if (!matchWinner && winnerSources.length > 0 && !winnerSources.some(s => s.proxima_fase_slot)) {
-    const idx = slot === 'A' ? 0 : 1;
-    matchWinner = winnerSources[idx];
-  }
-
-  if (matchWinner) {
-    // Se o jogo de origem foi um BYE vazio (sem nenhum participante), não há vencedor
-    if (matchWinner.is_bye && !matchWinner.vencedor_id && !matchWinner.lado_a && !matchWinner.lado_b) {
-      return true;
-    }
-    return false;
-  }
-
+  if (slot === 'A') return !game.lado_a && Boolean(game.lado_b);
+  if (slot === 'B') return !game.lado_b && Boolean(game.lado_a);
   return false;
 }
 
-// Propaga vencedores de confrontos com VAGA LIVRE (BYE) automaticamente para a próxima fase em todo o grafo
+// Normaliza metadados (fase, bracket, descrição) para corrigir eventuais strings corrompidas
+export function normalizeCategoryGames(games = []) {
+  if (!Array.isArray(games)) return games;
+  games.forEach(g => {
+    if (!g || !g.code) return;
+    const mR32 = g.code.match(/^C([1-9]|1[0-6])$/);
+    if (mR32) {
+      const idx = parseInt(mR32[1], 10);
+      g.bracket = 'principal';
+      g.fase = '1ª Fase';
+      g.descricao = `1ª Fase (${idx})`;
+      return;
+    }
+    const mOit = g.code.match(/^C(1[7-9]|2[0-4])$/);
+    if (mOit) {
+      g.bracket = 'principal';
+      g.fase = 'Oitavas de Final';
+      return;
+    }
+    const mQrt = g.code.match(/^C(2[5-8])$/);
+    if (mQrt) {
+      g.bracket = 'principal';
+      g.fase = 'Quartas de Final';
+      return;
+    }
+    if (g.code === 'C29' || g.code === 'C30') {
+      g.bracket = 'principal';
+      g.fase = 'Semifinais';
+      return;
+    }
+    if (g.code === 'C31' || g.code === 'C32') {
+      g.bracket = 'principal';
+      g.fase = 'Finais';
+      return;
+    }
+    if (g.code.startsWith('R25_')) {
+      g.bracket = 'reversa_25_27';
+      if (g.code.startsWith('R25_Q')) g.fase = 'Quartas de Final (25º-27º)';
+      else if (g.code.startsWith('R25_SEMI')) g.fase = 'Semifinais (25º-27º)';
+      else if (g.code === 'R25_FINAL') g.fase = 'Final (25º e 26º Lugar)';
+      return;
+    }
+    if (g.bracket === 'reversa_17_27' || g.code.startsWith('R17_') || g.code.startsWith('R21_')) {
+      g.bracket = 'reversa_17_24';
+      if (/^R17_[1-8]$/.test(g.code)) g.fase = '1ª Rodada (17º-24º)';
+      else if (g.code.startsWith('R17_Q')) g.fase = 'Quartas de Final (17º-24º)';
+      else if (g.code.includes('_SEMI')) g.fase = 'Semifinais (17º-24º)';
+      else if (g.code.includes('_FINAL') || g.code.includes('_19LUGAR') || g.code.includes('_23LUGAR')) g.fase = 'Finais (17º ao 24º)';
+    }
+  });
+  return games;
+}
+
+// Propaga vencedores de confrontos decididos e BYEs explícitos (sem nunca criar BYEs automáticos nas demais fases)
 export function propagateAllByes(games) {
   let changed = true;
   let iterations = 0;
@@ -808,7 +820,7 @@ export function propagateAllByes(games) {
     changed = false;
     iterations++;
 
-    // 1. Propaga os vencedores de confrontos para a sua próxima fase
+    // 1. Propaga os vencedores de confrontos já encerrados para a sua próxima fase
     for (const g of games) {
       if (g.vencedor_id && g.proxima_fase) {
         const nextGame = games.find(tgt => tgt.code === g.proxima_fase);
@@ -834,73 +846,11 @@ export function propagateAllByes(games) {
       }
     }
 
-    // 2. Todo confronto que tiver uma vaga livre (BYE): a outra equipe passa direto para a próxima fase!
+    // 2. Atualiza status 'em espera' quando ambas as equipes estiverem definidas manualmente
     for (const g of games) {
-      // Confrontos reais já jogados e finalizados com placar não são sobrescritos
-      if (g.status === 'encerrado' && !g.is_bye) {
-        continue;
-      }
-
-      const slotAIsBye = isSlotVagaLivre(games, g, 'A');
-      const slotBIsBye = isSlotVagaLivre(games, g, 'B');
-
-      if (slotAIsBye && slotBIsBye) {
-        // Ambas as vagas são livres (BYE duplo)
-        if (!g.is_bye || g.status !== 'encerrado') {
-          g.is_bye = true;
-          g.status = 'encerrado';
-          g.vencedor_id = null;
-          g.perdedor_id = null;
-          changed = true;
-        }
-      } else if (slotAIsBye) {
-        if (g.bye_slot !== 'A') {
-          g.bye_slot = 'A';
-          changed = true;
-        }
-        if (g.lado_b) {
-          // Vaga A é livre (BYE) -> Equipe B passa direto para a próxima fase!
-          if (!g.is_bye || g.vencedor_id !== g.lado_b.id || g.status !== 'encerrado') {
-            g.is_bye = true;
-            g.bye_slot = 'A';
-            g.status = 'encerrado';
-            g.vencedor_id = g.lado_b.id;
-            g.perdedor_id = null;
-            g.vitorias_a = 0;
-            g.vitorias_b = 0;
-            g.placar_jogo1 = ''; g.resultado_jogo1 = null;
-            g.placar_jogo2 = ''; g.resultado_jogo2 = null;
-            g.placar_jogo3 = ''; g.resultado_jogo3 = null;
-            changed = true;
-          }
-        }
-      } else if (slotBIsBye) {
-        if (g.bye_slot !== 'B') {
-          g.bye_slot = 'B';
-          changed = true;
-        }
-        if (g.lado_a) {
-          // Vaga B é livre (BYE) -> Equipe A passa direto para a próxima fase!
-          if (!g.is_bye || g.vencedor_id !== g.lado_a.id || g.status !== 'encerrado') {
-            g.is_bye = true;
-            g.bye_slot = 'B';
-            g.status = 'encerrado';
-            g.vencedor_id = g.lado_a.id;
-            g.perdedor_id = null;
-            g.vitorias_a = 0;
-            g.vitorias_b = 0;
-            g.placar_jogo1 = ''; g.resultado_jogo1 = null;
-            g.placar_jogo2 = ''; g.resultado_jogo2 = null;
-            g.placar_jogo3 = ''; g.resultado_jogo3 = null;
-            changed = true;
-          }
-        }
-      } else if (!slotAIsBye && !slotBIsBye) {
-        // Confronto normal com duas equipes definidas
-        if (g.lado_a && g.lado_b && g.status === 'aguardando') {
-          g.status = 'em espera';
-          changed = true;
-        }
+      if (!g.is_bye && g.lado_a && g.lado_b && g.status === 'aguardando') {
+        g.status = 'em espera';
+        changed = true;
       }
     }
   }
@@ -1156,23 +1106,14 @@ export function calculateCategoryPlacements(games = [], pointsTable = {}, partic
   const numByes = Math.max(0, 32 - participatingFeds.length);
   const byeTeamIds = new Set();
 
-  // 1. Identifica BYEs explícitos configurados na categoria
+  // 1. Identifica apenas BYEs explícitos configurados nos confrontos (nunca cria BYEs automáticos pelos cabeças)
   if (Array.isArray(categoryByes) && categoryByes.length > 0) {
     categoryByes.slice(0, numByes).forEach(id => {
       if (id) byeTeamIds.add(id);
     });
   }
 
-  // 2. Se faltam BYEs, completa com os primeiros cabeças de chave da categoria
-  if (byeTeamIds.size < numByes && Array.isArray(categorySeeds)) {
-    categorySeeds.forEach(id => {
-      if (id && byeTeamIds.size < numByes) {
-        byeTeamIds.add(id);
-      }
-    });
-  }
-
-  // 3. Também identifica BYEs diretamente presentes na 1ª fase dos confrontos
+  // 2. Também identifica BYEs diretamente presentes na 1ª fase dos confrontos
   games.forEach(g => {
     if (g.fase === '1ª Fase' && g.is_bye) {
       if (g.lado_a && !g.lado_a.isBye && g.lado_a.id) byeTeamIds.add(g.lado_a.id);

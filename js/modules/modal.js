@@ -62,7 +62,7 @@ export function openMatchModal(gameCode, categoryId = 'prof') {
           </div>
         </div>
 
-        ${game.fase === '1ª Fase' ? `
+        ${(game.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(game.code || '')) ? `
           <!-- SEÇÃO DE EDIÇÃO DE EQUIPES E BYE PARA 1ª FASE -->
           <div style="margin-bottom: 1.25rem; border: 1.5px solid #bfdbfe; border-radius: var(--radius-md); background: #eff6ff; padding: 0.85rem 1rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
             <div>
@@ -278,7 +278,7 @@ export function openMatchModal(gameCode, categoryId = 'prof') {
 // Modal dedicado para configuração completa de todos os 16 confrontos da 1ª rodada e BYEs
 export function openConfigureFirstRoundModal(categoryId = 'prof') {
   const games = store.getGames(categoryId);
-  const r32Games = games.filter(g => g.fase === '1ª Fase');
+  const r32Games = games.filter(g => g.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(g.code || ''));
   const federations = store.getCategoryParticipatingFeds(categoryId);
   const catObj = store.getCategories().find(c => c.id === categoryId);
   const totalFeds = federations.length;
@@ -1324,12 +1324,12 @@ export function openChangeTeamSlotModal(gameCode, categoryId = 'prof') {
   const participatingFeds = store.getCategoryParticipatingFeds(categoryId);
   const partIds = new Set(participatingFeds.map(f => f.id));
   const isBye = Boolean(game.is_bye);
-  const isFirstRound = game.fase === '1ª Fase';
+  const isFirstRound = game.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(game.code || '');
 
   // Coleta estados já escalados em outros confrontos da 1ª Fase (C1..C16, exceto este)
   const otherMatchAssignments = {}; // fedId => { gameCode, slot, label, isCategoryBye }
   if (isFirstRound) {
-    const r32Games = games.filter(g => g.fase === '1ª Fase' && g.code !== gameCode);
+    const r32Games = games.filter(g => (g.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(g.code || '')) && g.code !== gameCode);
     r32Games.forEach(otherG => {
       if (otherG.lado_a?.id) {
         otherMatchAssignments[otherG.lado_a.id] = {
