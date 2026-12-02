@@ -65,6 +65,9 @@ let currentCategory = 'prof';
 let currentSubtab = 'principal'; // principal | reversa_5_8 | reversa_9_16 | reversa_17_24 | reversa_25_27
 let currentViewMode = 'tree'; // tree | table
 let bracketFitScreen = true; // Por padrão, tudo em 1 tela única sem rolagem horizontal
+let lastRenderedViewKey = null;
+let lastInteractionMatchCode = null;
+let pendingFocusTarget = null;
 
 export function initBracketView() {
   window.openEditFirstRoundCardModal = (code, catId) => openEditFirstRoundCardModal(code, catId || currentCategory);
@@ -72,7 +75,7 @@ export function initBracketView() {
   window.openMatchLineupModal = (code, catId, slot = 'A') => openMatchLineupModal(code, catId || currentCategory, slot);
 
   // Atualização direta do resultado ao lado de cada estado
-  window.handleTeamScoreChange = (code, catId, slot, rawVal) => {
+  window.handleTeamScoreChange = (code, catId, slot, rawVal, keepSelfFocus = false) => {
     if (!window.auth || typeof window.auth.isAdmin !== 'function' || !window.auth.isAdmin()) {
       toast.show({ title: 'Acesso Restrito', message: 'Apenas administradores podem atualizar placares.', type: 'warning' });
       return;
@@ -80,6 +83,11 @@ export function initBracketView() {
     const cat = catId || currentCategory;
     const game = store.getGames(cat).find(g => g.code === code);
     if (!game) return;
+
+    lastInteractionMatchCode = code;
+    if (keepSelfFocus) {
+      pendingFocusTarget = { code, cat, slot };
+    }
 
     const trimmed = String(rawVal ?? '').trim();
     const numVal = trimmed === '' ? null : parseInt(trimmed, 10);
@@ -125,8 +133,8 @@ export function initBracketView() {
         resultado_jogo3: null,
         placar_jogo3: ''
       };
-      store.recordMatchResult(cat, code, scoresObj);
-      store.save(true, `${winnerTeam?.nome || winnerTeam?.uf || 'Vencedor'} venceu ${code} (${valA} x ${valB})`);
+      const summary = `${winnerTeam?.nome || winnerTeam?.uf || 'Vencedor'} venceu ${code} (${valA} x ${valB})`;
+      store.recordMatchResult(cat, code, scoresObj, summary);
       toast.show({ title: 'Resultado Salvo', message: `${getStateName(winnerTeam)} venceu o confronto ${code} (${valA} x ${valB})!`, type: 'success' });
     } else {
       game.status = (valA > 0 || valB > 0) ? 'em andamento' : 'aguardando';
@@ -144,12 +152,13 @@ export function initBracketView() {
         placar_jogo3: '',
         status: (valA > 0 || valB > 0) ? 'em andamento' : 'aguardando'
       };
-      store.recordMatchResult(cat, code, scoresObj);
-      store.save(true, `Placar do jogo ${code} definido como ${valA} x ${valB}`);
+      const summary = `Placar do jogo ${code} definido como ${valA} x ${valB}`;
+      store.recordMatchResult(cat, code, scoresObj, summary);
     }
 
-    renderBracket();
-    if (window.renderRanking) window.renderRanking();
+    if (window.renderRanking && document.getElementById('view-ranking')?.classList.contains('active')) {
+      window.renderRanking();
+    }
   };
 
   window.clearDirectMatchScore = (code, catId) => {
@@ -158,6 +167,8 @@ export function initBracketView() {
     const games = store.getGames(cat);
     const game = games.find(g => g.code === code);
     if (!game) return;
+
+    lastInteractionMatchCode = code;
 
     const oldWinnerId = game.vencedor_id;
     const oldLoserId = game.perdedor_id;
@@ -201,8 +212,9 @@ export function initBracketView() {
 
     store.save(true, `Placar do jogo ${code} limpo`);
     toast.show({ title: 'Placar Limpo', message: `Confronto ${code} reiniciado para aguardando.`, type: 'info' });
-    renderBracket();
-    if (window.renderRanking) window.renderRanking();
+    if (window.renderRanking && document.getElementById('view-ranking')?.classList.contains('active')) {
+      window.renderRanking();
+    }
   };
 
   window.switchBracketCategory = (catId) => {
@@ -495,6 +507,55 @@ export function renderBracket() {
 
   const isAdmin = Boolean(window.auth && typeof window.auth.isAdmin === 'function' && window.auth.isAdmin());
 
+  const isViewVisible = container.classList.contains('active');
+  const viewKey = `${currentCategory}|${currentSubtab}|${currentViewMode}|${bracketFitScreen}`;
+  const isSameView = isViewVisible && lastRenderedViewKey === viewKey;
+  lastRenderedViewKey = viewKey;
+
+  const prevWinX = isSameView ? (window.scrollX || window.pageXOffset || 0) : 0;
+  const prevWinY = isSameView ? (window.scrollY || window.pageYOffset || 0) : 0;
+
+  const prevTree = isSameView ? document.getElementById('bracketTreeContainer') : null;
+  const prevTreeScrollLeft = prevTree ? prevTree.scrollLeft : 0;
+  const prevTreeScrollTop = prevTree ? prevTree.scrollTop : 0;
+
+  const prevTable = isSameView ? container.querySelector('.bracket-table-wrapper') : null;
+  const prevTableScrollLeft = prevTable ? prevTable.scrollLeft : 0;
+  const prevTableScrollTop = prevTable ? prevTable.scrollTop : 0;
+
+  // Preserva foco no campo de placar ou botão que o usuário acabou de clicar/tabear
+  let focusToRestore = isSameView ? pendingFocusTarget : null;
+  pendingFocusTarget = null;
+  const activeEl = isSameView ? document.activeElement : null;
+  if (!focusToRestore && activeEl && container.contains(activeEl)) {
+    if (activeEl.dataset && activeEl.dataset.scoreCode && activeEl.dataset.scoreSlot) {
+      focusToRestore = {
+        code: activeEl.dataset.scoreCode,
+        cat: activeEl.dataset.scoreCat || currentCategory,
+        slot: activeEl.dataset.scoreSlot
+      };
+    } else if (activeEl.id) {
+      focusToRestore = { id: activeEl.id };
+    }
+  }
+
+  // Âncora visual do card que recebeu a digitação para mantê-lo exatamente no mesmo ponto da tela
+  const anchorCode = isSameView
+    ? (focusToRestore?.code || lastInteractionMatchCode || activeEl?.closest?.('[data-match-code]')?.dataset?.matchCode || null)
+    : null;
+  lastInteractionMatchCode = null;
+  let anchorRectBefore = null;
+  if (anchorCode) {
+    const anchorEl = container.querySelector(`.qatar-match-card[data-match-code="${anchorCode}"]`);
+    if (anchorEl) {
+      anchorRectBefore = anchorEl.getBoundingClientRect();
+    }
+  }
+
+  if (isSameView && container.offsetHeight > 0) {
+    container.style.minHeight = `${container.offsetHeight}px`;
+  }
+
   container.innerHTML = `
     <!-- BARRA DE CONTROLE SUPERIOR -->
     <div class="bracket-controls-bar">
@@ -671,6 +732,69 @@ export function renderBracket() {
     if (typeof window.initBracketDragScroll === 'function') {
       window.initBracketDragScroll();
     }
+    if (bracketFitScreen && typeof window.autoFitBracketToScreen === 'function') {
+      window.autoFitBracketToScreen();
+    }
+  }
+
+  container.style.minHeight = '';
+
+  if (isSameView) {
+    const newTree = document.getElementById('bracketTreeContainer');
+    if (newTree) {
+      newTree.scrollLeft = prevTreeScrollLeft;
+      newTree.scrollTop = prevTreeScrollTop;
+    }
+    const newTable = container.querySelector('.bracket-table-wrapper');
+    if (newTable) {
+      newTable.scrollLeft = prevTableScrollLeft;
+      newTable.scrollTop = prevTableScrollTop;
+    }
+    window.scrollTo({ top: prevWinY, left: prevWinX, behavior: 'instant' });
+
+    if (anchorCode && anchorRectBefore) {
+      const newAnchorEl = container.querySelector(`.qatar-match-card[data-match-code="${anchorCode}"]`);
+      if (newAnchorEl) {
+        const rectAfter = newAnchorEl.getBoundingClientRect();
+        const deltaY = rectAfter.top - anchorRectBefore.top;
+        const deltaX = rectAfter.left - anchorRectBefore.left;
+
+        if (Math.abs(deltaX) > 1 && newTree && newTree.scrollWidth > newTree.clientWidth) {
+          newTree.scrollLeft += deltaX;
+        }
+        if (Math.abs(deltaY) > 1) {
+          if (newTree && newTree.scrollHeight > newTree.clientHeight) {
+            const beforeTop = newTree.scrollTop;
+            newTree.scrollTop += deltaY;
+            const remainingY = deltaY - (newTree.scrollTop - beforeTop);
+            if (Math.abs(remainingY) > 1) {
+              window.scrollBy({ top: remainingY, left: 0, behavior: 'instant' });
+            }
+          } else {
+            window.scrollBy({ top: deltaY, left: 0, behavior: 'instant' });
+          }
+        }
+      }
+    }
+
+    if (focusToRestore) {
+      let targetFocusEl = null;
+      if (focusToRestore.code && focusToRestore.slot) {
+        targetFocusEl = container.querySelector(
+          `input.qatar-team-score-input[data-score-code="${focusToRestore.code}"][data-score-slot="${focusToRestore.slot}"]`
+        );
+      } else if (focusToRestore.id) {
+        targetFocusEl = document.getElementById(focusToRestore.id);
+      }
+      if (targetFocusEl) {
+        try {
+          targetFocusEl.focus({ preventScroll: true });
+        } catch (_) {
+          targetFocusEl.focus();
+        }
+      }
+    }
+  } else if (currentViewMode === 'tree') {
     setTimeout(() => {
       if (typeof window.initBracketDragScroll === 'function') {
         window.initBracketDragScroll();
@@ -1474,12 +1598,17 @@ function renderMatchCard(game, quadrantType = 'left') {
                      max="99" 
                      inputmode="numeric"
                      autocomplete="off"
+                     data-score-code="${game.code}"
+                     data-score-cat="${game.categoria_id}"
+                     data-score-slot="${slot}"
                      class="qatar-team-score-input ${isWinner ? 'is-winner' : ''}" 
                      value="${(scoreVal !== '' && scoreVal != null) ? scoreVal : ''}" 
                      placeholder="0" 
                      onmousedown="event.stopPropagation()"
                      onclick="event.stopPropagation()" 
+                     onfocus="this.select()"
                      oninput="event.stopPropagation()" 
+                     onkeydown="event.stopPropagation(); if (event.key === 'Enter') { event.preventDefault(); window.handleTeamScoreChange('${game.code}', '${game.categoria_id}', '${slot}', this.value, true); }"
                      onchange="window.handleTeamScoreChange('${game.code}', '${game.categoria_id}', '${slot}', this.value)" 
                      title="Digite o resultado de ${stateName || 'Equipe'}">
             ` : `
@@ -1494,7 +1623,7 @@ function renderMatchCard(game, quadrantType = 'left') {
   };
 
   return `
-    <div class="bracket-match-card qatar-match-card ${isCenter ? 'is-final-match' : ''} ${game.status === 'em andamento' ? 'is-live' : ''} ${game.status === 'encerrado' ? 'is-finished' : ''} ${isBye ? 'is-bye' : ''} ${isFirstRound ? 'is-first-round' : ''}">
+    <div class="bracket-match-card qatar-match-card ${isCenter ? 'is-final-match' : ''} ${game.status === 'em andamento' ? 'is-live' : ''} ${game.status === 'encerrado' ? 'is-finished' : ''} ${isBye ? 'is-bye' : ''} ${isFirstRound ? 'is-first-round' : ''}" data-match-code="${game.code}" data-category-id="${game.categoria_id}">
       <!-- CABEÇALHO DO CARD -->
       <div class="qatar-match-header">
         <div style="display: flex; align-items: center; gap: 0.35rem; flex: 1; min-width: 0;">

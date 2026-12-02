@@ -971,7 +971,7 @@ class AppStore {
     return { success: true, message: 'Todos os resultados foram limpos!' };
   }
 
-  recordMatchResult(categoryId, gameCode, resultData) {
+  recordMatchResult(categoryId, gameCode, resultData, customSummary = null) {
     const games = this.getGames(categoryId);
     const targetGame = games.find(g => g.code === gameCode);
     if (!targetGame) return { success: false, message: 'Jogo não encontrado' };
@@ -988,8 +988,8 @@ class AppStore {
     if (res.success) {
       const teamAName = targetGame.lado_a?.uf || 'A';
       const teamBName = targetGame.lado_b?.uf || 'B';
-      let summary = `Confronto ${gameCode} atualizado (${teamAName} vs ${teamBName})`;
-      if (res.winnerPropagated) {
+      let summary = customSummary || `Confronto ${gameCode} atualizado (${teamAName} vs ${teamBName})`;
+      if (!customSummary && res.winnerPropagated) {
         summary += ` • Vencedor ${res.winnerPropagated.team} avançou para ${res.winnerPropagated.code}!`;
       }
       this.save(true, summary);
