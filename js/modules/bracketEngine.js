@@ -769,6 +769,14 @@ export function normalizeCategoryGames(games = []) {
       g.bracket = 'principal';
       g.fase = '1ª Fase';
       g.descricao = `1ª Fase (${idx})`;
+      const nextGameNum = 17 + Math.floor((idx - 1) / 2);
+      const nextSlot = (idx - 1) % 2 === 0 ? 'A' : 'B';
+      const revGameNum = 1 + Math.floor((idx - 1) / 2);
+      const revSlot = (idx - 1) % 2 === 0 ? 'A' : 'B';
+      g.proxima_fase = `C${nextGameNum}`;
+      g.proxima_fase_slot = nextSlot;
+      g.proxima_fase_perdedor = `R17_${revGameNum}`;
+      g.proxima_fase_perdedor_slot = revSlot;
       return;
     }
     const mOit = g.code.match(/^C(1[7-9]|2[0-4])$/);
@@ -811,7 +819,59 @@ export function normalizeCategoryGames(games = []) {
   return games;
 }
 
-// Propaga vencedores de confrontos decididos e BYEs explícitos (sem nunca criar BYEs automáticos nas demais fases)
+// Garante que todos os perdedores da 1ª Fase (C1..C16) ocupem seus lugares correspondentes em R17_1..R17_8
+export function syncFirstRoundLosers(games = []) {
+  if (!Array.isArray(games)) return games;
+  normalizeCategoryGames(games);
+
+  const r32Winners = new Set();
+  const r32Games = games.filter(g => g.code && /^C([1-9]|1[0-6])$/.test(g.code));
+
+  r32Games.forEach(g => {
+    if (g.status === 'encerrado' && !g.is_bye && g.vencedor_id) {
+      r32Winners.add(g.vencedor_id);
+      const loseTeam = (g.lado_a?.id === g.vencedor_id) ? g.lado_b : (g.lado_b?.id === g.vencedor_id ? g.lado_a : null);
+      g.perdedor_id = loseTeam?.id || null;
+
+      if (loseTeam && g.proxima_fase_perdedor) {
+        const revGame = games.find(t => t.code === g.proxima_fase_perdedor);
+        if (revGame) {
+          if (revGame.is_bye) {
+            revGame.is_bye = false;
+            revGame.bye_slot = null;
+          }
+          if (g.proxima_fase_perdedor_slot === 'A') {
+            revGame.lado_a = loseTeam;
+          } else {
+            revGame.lado_b = loseTeam;
+          }
+          if (revGame.lado_a && revGame.lado_b && revGame.status === 'aguardando') {
+            revGame.status = 'em espera';
+          }
+        }
+      }
+    }
+  });
+
+  // Remove eventuais resquícios inválidos nos slots de R17_1..R17_8 cuja partida de origem não produziu aquele perdedor
+  r32Games.forEach(g => {
+    if (!(g.status === 'encerrado' && !g.is_bye && g.perdedor_id) && g.proxima_fase_perdedor) {
+      const revGame = games.find(t => t.code === g.proxima_fase_perdedor);
+      if (revGame && !revGame.vitorias_a && !revGame.vitorias_b && !revGame.placar_jogo1) {
+        const slotTeam = g.proxima_fase_perdedor_slot === 'A' ? revGame.lado_a : revGame.lado_b;
+        if (slotTeam && (r32Winners.has(slotTeam.id) || r32Games.some(other => other.code !== g.code && other.perdedor_id === slotTeam.id))) {
+          if (g.proxima_fase_perdedor_slot === 'A') revGame.lado_a = null;
+          else revGame.lado_b = null;
+          if (revGame.status === 'em espera') revGame.status = 'aguardando';
+        }
+      }
+    }
+  });
+
+  return games;
+}
+
+// Propaga vencedores e perdedores de confrontos decididos (sem nunca criar BYEs automáticos nas demais fases)
 export function propagateAllByes(games) {
   let changed = true;
   let iterations = 0;
@@ -820,7 +880,7 @@ export function propagateAllByes(games) {
     changed = false;
     iterations++;
 
-    // 1. Propaga os vencedores de confrontos já encerrados para a sua próxima fase
+    // 1. Propaga os vencedores e perdedores de confrontos já encerrados para a sua próxima fase
     for (const g of games) {
       if (g.vencedor_id && g.proxima_fase) {
         const nextGame = games.find(tgt => tgt.code === g.proxima_fase);
@@ -840,6 +900,29 @@ export function propagateAllByes(games) {
             } else {
               if (!nextGame.lado_a) { nextGame.lado_a = winTeam; changed = true; }
               else if (!nextGame.lado_b && nextGame.lado_a.id !== winTeam.id) { nextGame.lado_b = winTeam; changed = true; }
+            }
+          }
+        }
+      }
+
+      if (g.perdedor_id && !g.is_bye && g.proxima_fase_perdedor) {
+        const revGame = games.find(tgt => tgt.code === g.proxima_fase_perdedor);
+        if (revGame) {
+          const loseTeam = (g.lado_a?.id === g.perdedor_id) ? g.lado_a : (g.lado_b?.id === g.perdedor_id ? g.lado_b : null);
+          if (loseTeam) {
+            if (g.proxima_fase_perdedor_slot === 'A') {
+              if (revGame.lado_a?.id !== loseTeam.id) {
+                revGame.lado_a = loseTeam;
+                changed = true;
+              }
+            } else if (g.proxima_fase_perdedor_slot === 'B') {
+              if (revGame.lado_b?.id !== loseTeam.id) {
+                revGame.lado_b = loseTeam;
+                changed = true;
+              }
+            } else {
+              if (!revGame.lado_a) { revGame.lado_a = loseTeam; changed = true; }
+              else if (!revGame.lado_b && revGame.lado_a.id !== loseTeam.id) { revGame.lado_b = loseTeam; changed = true; }
             }
           }
         }
@@ -874,6 +957,14 @@ export function updateFirstRoundMatch(games, gameCode, teamA, teamB, isBye, byeS
       if (game.proxima_fase_slot === 'A') nextGame.lado_a = null;
       else if (game.proxima_fase_slot === 'B') nextGame.lado_b = null;
       if (nextGame.status === 'em espera') nextGame.status = 'aguardando';
+    }
+  }
+  if (game.proxima_fase_perdedor) {
+    const revGame = games.find(g => g.code === game.proxima_fase_perdedor);
+    if (revGame && revGame.status !== 'encerrado') {
+      if (game.proxima_fase_perdedor_slot === 'A') revGame.lado_a = null;
+      else if (game.proxima_fase_perdedor_slot === 'B') revGame.lado_b = null;
+      if (revGame.status === 'em espera') revGame.status = 'aguardando';
     }
   }
 
@@ -1005,6 +1096,8 @@ export function propagateMatchResult(games, gameCode, resultData) {
     if (game.proxima_fase_perdedor && loserTeam) {
       const revGame = games.find(g => g.code === game.proxima_fase_perdedor);
       if (revGame) {
+        revGame.is_bye = false;
+        revGame.bye_slot = null;
         if (game.proxima_fase_perdedor_slot === 'A') {
           revGame.lado_a = loserTeam;
         } else {

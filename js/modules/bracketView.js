@@ -1186,11 +1186,11 @@ function getMatchQuadrantCategory(game) {
   if (code === 'R9_1' || code === 'R9_2' || code === 'R9_SEMI_1' || code === 'R13_SEMI_1') return 'left';
   if (code === 'R9_3' || code === 'R9_4' || code === 'R9_SEMI_2' || code === 'R13_SEMI_2') return 'right';
 
-  if (code === 'R17_1' || code === 'R17_2' || code === 'R17_Q1' || code === 'R17_Q2' || code === 'R17_SEMI_1' || code === 'R21_SEMI_1') return 'left';
-  if (code === 'R17_3' || code === 'R17_4' || code === 'R17_Q3' || code === 'R17_Q4' || code === 'R17_SEMI_2' || code === 'R21_SEMI_2') return 'right';
+  if (code === 'R17_1' || code === 'R17_2' || code === 'R17_3' || code === 'R17_4' || code === 'R17_Q1' || code === 'R17_Q2' || code === 'R17_SEMI_1' || code === 'R21_SEMI_1') return 'left';
+  if (code === 'R17_5' || code === 'R17_6' || code === 'R17_7' || code === 'R17_8' || code === 'R17_Q3' || code === 'R17_Q4' || code === 'R17_SEMI_2' || code === 'R21_SEMI_2') return 'right';
 
-  if (code === 'R25_Q1' || code === 'R25_SEMI_1') return 'left';
-  if (code === 'R25_Q2' || code === 'R25_SEMI_2') return 'right';
+  if (code === 'R25_Q1' || code === 'R25_Q2' || code === 'R25_SEMI_1') return 'left';
+  if (code === 'R25_Q3' || code === 'R25_Q4' || code === 'R25_SEMI_2') return 'right';
 
   return 'left';
 }

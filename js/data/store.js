@@ -1,7 +1,7 @@
 // Armazenamento central com persistência em localStorage e reatividade
 import { INITIAL_FEDERATIONS, INITIAL_ATHLETES, CBT_OFFICIAL_ATHLETES_VERSION, getAthleteGender } from './federations.js';
 import { INITIAL_CATEGORIES, DEFAULT_POINTS_TABLE, INITIAL_COURTS, INITIAL_TOURNAMENT } from './categories.js';
-import { createGraphBracket, propagateMatchResult, revertMatchResult, updateFirstRoundMatch, propagateAllByes, normalizeCategoryGames } from '../modules/bracketEngine.js';
+import { createGraphBracket, propagateMatchResult, revertMatchResult, updateFirstRoundMatch, propagateAllByes, normalizeCategoryGames, syncFirstRoundLosers } from '../modules/bracketEngine.js';
 
 const STORAGE_KEY = 'copa_federacoes_2026_db_v1';
 
@@ -43,11 +43,11 @@ class AppStore {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.federations && parsed.brackets) {
-          // Normaliza metadados (inclui correção de strings corrompidas como C15) sem gerar BYEs automáticos
+          // Normaliza metadados (inclui correção de strings corrompidas como C15) e sincroniza perdedores nos lugares correspondentes
           Object.values(parsed.brackets).forEach(gamesList => {
             if (Array.isArray(gamesList)) {
               normalizeCategoryGames(gamesList);
-              if (!parsed._no_auto_bye_version || parsed._no_auto_bye_version < 1) {
+              if (!parsed._no_auto_bye_version || parsed._no_auto_bye_version < 2) {
                 gamesList.forEach(g => {
                   const hadByeA = g.lado_a?.id === 'bye' || g.lado_a?.id === 'BYE';
                   const hadByeB = g.lado_b?.id === 'bye' || g.lado_b?.id === 'BYE';
@@ -63,7 +63,7 @@ class AppStore {
                       g.perdedor_id = null;
                       g.status = (g.lado_a && g.lado_b) ? 'em espera' : 'aguardando';
                     }
-                  } else if (!hasPlayedScore) {
+                  } else if (wasBye || !hasPlayedScore) {
                     g.lado_a = null;
                     g.lado_b = null;
                     g.vencedor_id = null;
@@ -72,12 +72,13 @@ class AppStore {
                   }
                 });
               }
+              syncFirstRoundLosers(gamesList);
             }
           });
-          if (!parsed._no_auto_bye_version || parsed._no_auto_bye_version < 1) {
+          if (!parsed._no_auto_bye_version || parsed._no_auto_bye_version < 2) {
             parsed.categoryByes = {};
             parsed.categoryByesCleared = {};
-            parsed._no_auto_bye_version = 1;
+            parsed._no_auto_bye_version = 2;
           }
 
           // Garante que todas as federações tenham a propriedade imagem
@@ -274,12 +275,15 @@ class AppStore {
       categoryByes: remoteState.categoryByes || seed.categoryByes || {},
       categoryPointsAdjustments: remoteState.categoryPointsAdjustments || {},
       users: (remoteState.users && remoteState.users.length > 0) ? remoteState.users : (this.state.users || seed.users),
-      _no_auto_bye_version: 1
+      _no_auto_bye_version: 2
     };
 
     if (this.state.brackets) {
       Object.values(this.state.brackets).forEach(gamesList => {
-        if (Array.isArray(gamesList)) normalizeCategoryGames(gamesList);
+        if (Array.isArray(gamesList)) {
+          normalizeCategoryGames(gamesList);
+          syncFirstRoundLosers(gamesList);
+        }
       });
     }
 
@@ -1486,6 +1490,7 @@ class AppStore {
       });
 
       // 2. Repropaga apenas vencedores e perdedores de jogos reais decididos (sem BYEs)
+      syncFirstRoundLosers(games);
       games.forEach(g => {
         if (g.status === 'encerrado' && g.vencedor_id && !g.is_bye) {
           const winTeam = g.lado_a?.id === g.vencedor_id ? g.lado_a : (g.lado_b?.id === g.vencedor_id ? g.lado_b : null);
