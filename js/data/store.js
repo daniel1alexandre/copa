@@ -47,6 +47,7 @@ class AppStore {
           Object.values(parsed.brackets).forEach(gamesList => {
             if (Array.isArray(gamesList)) {
               normalizeCategoryGames(gamesList);
+              propagateAllByes(gamesList, { fillOnly: true });
               if (!parsed._no_auto_bye_version || parsed._no_auto_bye_version < 2) {
                 gamesList.forEach(g => {
                   const hadByeA = g.lado_a?.id === 'bye' || g.lado_a?.id === 'BYE';
@@ -281,6 +282,7 @@ class AppStore {
       Object.values(this.state.brackets).forEach(gamesList => {
         if (Array.isArray(gamesList)) {
           normalizeCategoryGames(gamesList);
+          propagateAllByes(gamesList, { fillOnly: true });
         }
       });
     }
@@ -1155,12 +1157,10 @@ class AppStore {
     game.resultado_jogo3 = null;
     game.placar_jogo3 = '';
 
-    if (!isFirstRoundGame(game)) {
-      if ((oldWinnerId && oldWinnerId !== winTeam.id) || oldLoserId) {
-        clearPostFirstRoundPropagation(games, game, oldWinnerId !== winTeam.id ? oldWinnerId : null, oldLoserId);
-      }
-      propagatePostFirstRoundFrom(games, game);
+    if ((oldWinnerId && oldWinnerId !== winTeam.id) || oldLoserId) {
+      clearPostFirstRoundPropagation(games, game, oldWinnerId !== winTeam.id ? oldWinnerId : null, oldLoserId);
     }
+    propagatePostFirstRoundFrom(games, game);
 
     this.save();
     return { success: true, game, winTeam };
