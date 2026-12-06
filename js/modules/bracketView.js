@@ -170,33 +170,6 @@ export function initBracketView() {
 
     lastInteractionMatchCode = code;
 
-    const oldWinnerId = game.vencedor_id;
-    const oldLoserId = game.perdedor_id;
-
-    if (oldWinnerId && game.proxima_fase) {
-      const nextGame = games.find(g => g.code === game.proxima_fase);
-      if (nextGame && nextGame.status !== 'encerrado') {
-        if (game.proxima_fase_slot === 'A' && nextGame.lado_a?.id === oldWinnerId) {
-          nextGame.lado_a = null;
-        } else if (game.proxima_fase_slot === 'B' && nextGame.lado_b?.id === oldWinnerId) {
-          nextGame.lado_b = null;
-        }
-        if (nextGame.status === 'em espera') nextGame.status = 'aguardando';
-      }
-    }
-
-    if (oldLoserId && game.proxima_fase_perdedor) {
-      const revGame = games.find(g => g.code === game.proxima_fase_perdedor);
-      if (revGame && revGame.status !== 'encerrado') {
-        if (game.proxima_fase_perdedor_slot === 'A' && revGame.lado_a?.id === oldLoserId) {
-          revGame.lado_a = null;
-        } else if (game.proxima_fase_perdedor_slot === 'B' && revGame.lado_b?.id === oldLoserId) {
-          revGame.lado_b = null;
-        }
-        if (revGame.status === 'em espera') revGame.status = 'aguardando';
-      }
-    }
-
     game.placar_confronto = '';
     game.resultado_jogo1 = null;
     game.placar_jogo1 = '';
@@ -208,7 +181,7 @@ export function initBracketView() {
     game.vitorias_b = 0;
     game.vencedor_id = null;
     game.perdedor_id = null;
-    game.status = 'aguardando';
+    game.status = (game.lado_a && game.lado_b) ? 'em espera' : 'aguardando';
 
     store.save(true, `Placar do jogo ${code} limpo`);
     toast.show({ title: 'Placar Limpo', message: `Confronto ${code} reiniciado para aguardando.`, type: 'info' });
@@ -415,6 +388,16 @@ export function initBracketView() {
       renderBracket();
     }
   };
+
+  window.handleClearPostFirstRoundMatchups = () => {
+    if (confirm(`Deseja limpar todos os confrontos após a 1ª Fase (Oitavas, Quartas, Semis, Finais e Chaves Reversas) da categoria ${currentCategory} para montagem 100% manual? A 1ª Fase será preservada.`)) {
+      const res = store.clearPostFirstRoundMatchups(currentCategory);
+      if (res && res.success) {
+        toast.show({ title: 'Pós-1ª Fase Limpa', message: 'Confrontos após a 1ª Fase liberados para preenchimento manual.', type: 'success' });
+        renderBracket();
+      }
+    }
+  };
 }
 
 export function getBracketSubtabHeaderInfo(subtab) {
@@ -578,6 +561,9 @@ export function renderBracket() {
         ${isAdmin ? `
           <button class="btn btn-outline btn-sm" style="color: #ea580c; border-color: #fdba74; background: #fff7ed; font-weight: 700; height: 32px;" onclick="window.handleClearCurrentCategoryMatchups()" title="Limpa todos os confrontos desta categoria para montagem manual">
             🧹 Limpar Confrontos
+          </button>
+          <button class="btn btn-outline btn-sm" style="color: #0284c7; border-color: #7dd3fc; background: #f0f9ff; font-weight: 700; height: 32px;" onclick="window.handleClearPostFirstRoundMatchups()" title="Limpa apenas os confrontos após a 1ª Fase (mantém C1..C16) para preenchimento manual">
+            🧹 Limpar Pós-1ª Fase
           </button>
           <button class="btn btn-outline btn-sm" style="color: #dc2626; border-color: #fca5a5; background: #fef2f2; font-weight: 700; height: 32px;" onclick="window.clearAllResults()" title="Limpa os placares mantendo a 1ª fase">
             🗑️ Limpar Resultados
@@ -1571,15 +1557,9 @@ function renderMatchCard(game, quadrantType = 'left') {
       nameDisplay = `<span title="${team.nome || team.uf}">${stateName}</span>`;
     } else {
       circleContent = '<span style="font-size: 0.8rem; color: #94a3b8; line-height: 1;">❓</span>';
-      let sourceStr = 'Aguardando...';
-      const sourcesForWinner = allGames.filter(g => g.proxima_fase === game.code);
-      const sourcesForLoser = allGames.filter(g => g.proxima_fase_perdedor === game.code);
-      let matchGame = sourcesForWinner.find(g => g.proxima_fase_slot === slot) || sourcesForWinner[slot === 'A' ? 0 : 1] || sourcesForLoser.find(g => g.proxima_fase_perdedor_slot === slot) || sourcesForLoser[slot === 'A' ? 0 : 1];
-      if (matchGame) {
-        sourceStr = `Aguard. ${sourcesForLoser.includes(matchGame) ? 'Perd.' : 'Venc.'} ${matchGame.code}`;
-      } else if (isFirstRound) {
-        sourceStr = '-- Em Aberto --';
-      }
+      const sourceStr = isFirstRound
+        ? '-- Em Aberto --'
+        : (isAdmin ? '-- Escolher Estado --' : '-- A Definir (Manual) --');
       nameDisplay = `<span style="color: #94a3b8; font-style: italic; font-size: 0.72rem;">${sourceStr}</span>`;
     }
 

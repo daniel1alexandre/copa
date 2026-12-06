@@ -43,7 +43,7 @@ class AppStore {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.federations && parsed.brackets) {
-          // Normaliza metadados (inclui correção de strings corrompidas como C15) e sincroniza perdedores nos lugares correspondentes
+          // Normaliza metadados (inclui correção de strings corrompidas como C15); fases seguintes são sempre manuais
           Object.values(parsed.brackets).forEach(gamesList => {
             if (Array.isArray(gamesList)) {
               normalizeCategoryGames(gamesList);
@@ -72,7 +72,6 @@ class AppStore {
                   }
                 });
               }
-              syncFirstRoundLosers(gamesList);
             }
           });
           if (!parsed._no_auto_bye_version || parsed._no_auto_bye_version < 2) {
@@ -282,7 +281,6 @@ class AppStore {
       Object.values(this.state.brackets).forEach(gamesList => {
         if (Array.isArray(gamesList)) {
           normalizeCategoryGames(gamesList);
-          syncFirstRoundLosers(gamesList);
         }
       });
     }
@@ -1013,12 +1011,83 @@ class AppStore {
       if ((slot === 'A' && game.bye_slot === 'A') || (slot === 'B' && game.bye_slot === 'B')) {
         game.is_bye = false;
         game.bye_slot = null;
-        game.status = (game.lado_a && game.lado_b) ? 'em espera' : 'aguardando';
         game.vencedor_id = null;
       }
     }
 
-    propagateAllByes(games);
+    if (!game.is_bye && game.status !== 'encerrado') {
+      game.status = (game.lado_a && game.lado_b) ? 'em espera' : 'aguardando';
+    }
+
+    this.save();
+    return { success: true, game };
+  }
+
+  // Atualiza ambos os lados de um confronto manualmente (para qualquer fase após a 1ª Fase)
+  updateMatchTeams(categoryId, gameCode, teamAId = null, teamBId = null) {
+    const games = this.getGames(categoryId);
+    const game = games.find(g => g.code === gameCode);
+    if (!game) return { success: false, message: 'Jogo não encontrado.' };
+
+    const isByeA = teamAId === 'BYE' || teamAId === 'bye';
+    const isByeB = teamBId === 'BYE' || teamBId === 'bye';
+    const isByeMatch = isByeA || isByeB;
+    const effectiveByeSlot = isByeA ? 'A' : (isByeB ? 'B' : 'B');
+
+    if (game.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(game.code || '')) {
+      return this.updateFirstRoundMatch(
+        categoryId,
+        gameCode,
+        isByeA ? null : (teamAId || null),
+        isByeB ? null : (teamBId || null),
+        isByeMatch,
+        effectiveByeSlot
+      );
+    }
+
+    const teamA = (!isByeA && teamAId) ? this.getFederation(teamAId) : null;
+    const teamB = (!isByeB && teamBId) ? this.getFederation(teamBId) : null;
+
+    if (isByeMatch) {
+      game.is_bye = true;
+      game.bye_slot = effectiveByeSlot;
+      game.lado_a = effectiveByeSlot === 'A' ? null : teamA;
+      game.lado_b = effectiveByeSlot === 'B' ? null : teamB;
+      game.vencedor_id = effectiveByeSlot === 'B' ? (teamA?.id || null) : (teamB?.id || null);
+      game.perdedor_id = null;
+      game.vitorias_a = 0;
+      game.vitorias_b = 0;
+      game.resultado_jogo1 = null; game.placar_jogo1 = '';
+      game.resultado_jogo2 = null; game.placar_jogo2 = '';
+      game.resultado_jogo3 = null; game.placar_jogo3 = '';
+      game.status = game.vencedor_id ? 'encerrado' : 'aguardando';
+    } else {
+      const prevA = game.lado_a?.id || null;
+      const prevB = game.lado_b?.id || null;
+      const nextA = teamA?.id || null;
+      const nextB = teamB?.id || null;
+
+      game.is_bye = false;
+      game.bye_slot = null;
+      game.lado_a = teamA;
+      game.lado_b = teamB;
+
+      if (!teamA || !teamB || prevA !== nextA || prevB !== nextB) {
+        // Se alguma equipe foi alterada ou removida, limpa o placar/resultado anterior desse confronto
+        game.vencedor_id = null;
+        game.perdedor_id = null;
+        game.vitorias_a = 0;
+        game.vitorias_b = 0;
+        game.placar_a = 0;
+        game.placar_b = 0;
+        game.placar_confronto = '';
+        game.resultado_jogo1 = null; game.placar_jogo1 = '';
+        game.resultado_jogo2 = null; game.placar_jogo2 = '';
+        game.resultado_jogo3 = null; game.placar_jogo3 = '';
+        game.status = (teamA && teamB) ? 'em espera' : 'aguardando';
+      }
+    }
+
     this.save();
     return { success: true, game };
   }
@@ -1046,7 +1115,6 @@ class AppStore {
     game.resultado_jogo3 = null;
     game.placar_jogo3 = '';
 
-    propagateAllByes(games);
     this.save();
     return { success: true, game, winTeam };
   }
@@ -1421,6 +1489,37 @@ class AppStore {
     return { success: true };
   }
 
+  // Limpa apenas os confrontos após a 1ª Fase (Oitavas, Quartas, Semis, Finais e Chaves Reversas) para montagem manual, preservando C1..C16
+  clearPostFirstRoundMatchups(categoryId) {
+    const games = this.getGames(categoryId);
+    if (!Array.isArray(games)) return { success: false, message: 'Categoria não encontrada.' };
+
+    normalizeCategoryGames(games);
+    games.forEach(g => {
+      const isFirstRound = g.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(g.code || '');
+      if (!isFirstRound) {
+        g.lado_a = null;
+        g.lado_b = null;
+        g.is_bye = false;
+        g.bye_slot = null;
+        g.vencedor_id = null;
+        g.perdedor_id = null;
+        g.vitorias_a = 0;
+        g.vitorias_b = 0;
+        g.placar_a = 0;
+        g.placar_b = 0;
+        g.placar_confronto = '';
+        g.placar_jogo1 = ''; g.resultado_jogo1 = null;
+        g.placar_jogo2 = ''; g.resultado_jogo2 = null;
+        g.placar_jogo3 = ''; g.resultado_jogo3 = null;
+        g.status = 'aguardando';
+      }
+    });
+
+    this.save(true, `Confrontos após a 1ª Fase da categoria ${categoryId} limpos para montagem manual`);
+    return { success: true };
+  }
+
   removeAllByes(categoryId = null) {
     const categoriesToProcess = categoryId 
       ? [this.state.categories.find(c => c.id === categoryId)].filter(Boolean)
@@ -1489,31 +1588,7 @@ class AppStore {
         }
       });
 
-      // 2. Repropaga apenas vencedores e perdedores de jogos reais decididos (sem BYEs)
-      syncFirstRoundLosers(games);
-      games.forEach(g => {
-        if (g.status === 'encerrado' && g.vencedor_id && !g.is_bye) {
-          const winTeam = g.lado_a?.id === g.vencedor_id ? g.lado_a : (g.lado_b?.id === g.vencedor_id ? g.lado_b : null);
-          const loseTeam = g.lado_a?.id === g.vencedor_id ? g.lado_b : g.lado_a;
-
-          if (winTeam && g.proxima_fase) {
-            const nextGame = games.find(t => t.code === g.proxima_fase);
-            if (nextGame) {
-              if (g.proxima_fase_slot === 'A') nextGame.lado_a = winTeam;
-              else if (g.proxima_fase_slot === 'B') nextGame.lado_b = winTeam;
-              if (nextGame.lado_a && nextGame.lado_b && nextGame.status === 'aguardando') nextGame.status = 'em espera';
-            }
-          }
-          if (loseTeam && g.proxima_fase_perdedor) {
-            const revGame = games.find(t => t.code === g.proxima_fase_perdedor);
-            if (revGame) {
-              if (g.proxima_fase_perdedor_slot === 'A') revGame.lado_a = loseTeam;
-              else if (g.proxima_fase_perdedor_slot === 'B') revGame.lado_b = loseTeam;
-              if (revGame.lado_a && revGame.lado_b && revGame.status === 'aguardando') revGame.status = 'em espera';
-            }
-          }
-        }
-      });
+      // Fases seguintes permanecem exatamente no modo manual (sem auto-propagação)
     });
 
     const msg = categoryId ? `Confrontos de BYE da categoria ${categoryId} removidos` : 'Todos os confrontos de BYE foram removidos';

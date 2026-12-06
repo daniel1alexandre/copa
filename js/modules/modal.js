@@ -62,22 +62,22 @@ export function openMatchModal(gameCode, categoryId = 'prof') {
           </div>
         </div>
 
-        ${(game.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(game.code || '')) ? `
-          <!-- SEÇÃO DE EDIÇÃO DE EQUIPES E BYE PARA 1ª FASE -->
-          <div style="margin-bottom: 1.25rem; border: 1.5px solid #bfdbfe; border-radius: var(--radius-md); background: #eff6ff; padding: 0.85rem 1rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
-            <div>
-              <strong style="color: #1e40af; font-size: 0.9rem;">⚙️ Estados deste Confronto (${game.code}):</strong>
-              <p style="margin: 0.2rem 0 0 0; font-size: 0.8rem; color: #1e3a8a;">
-                Defina os estados ou BYE deste jogo com a lista de seleção, estados clareados e checks.
-              </p>
-            </div>
-            ${window.auth.isAdmin() ? `
-              <button type="button" class="btn btn-primary btn-sm" onclick="window.openChangeTeamSlotModal('${game.code}', '${categoryId}')" style="background: #028090; border-color: #028090; font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem;">
-                ✏️ Editar Estados do Confronto
-              </button>
-            ` : ''}
+        <!-- SEÇÃO DE EDIÇÃO DE EQUIPES E BYE PARA QUALQUER FASE (MONTAGEM MANUAL) -->
+        <div style="margin-bottom: 1.25rem; border: 1.5px solid #bfdbfe; border-radius: var(--radius-md); background: #eff6ff; padding: 0.85rem 1rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+          <div>
+            <strong style="color: #1e40af; font-size: 0.9rem;">⚙️ Estados deste Confronto (${game.code}):</strong>
+            <p style="margin: 0.2rem 0 0 0; font-size: 0.8rem; color: #1e3a8a;">
+              ${(game.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(game.code || ''))
+                ? 'Defina os estados ou BYE deste jogo com a lista de seleção, estados clareados e checks.'
+                : 'Organize manualmente os estados deste confronto (todos os confrontos após a 1ª Fase são manuais).'}
+            </p>
           </div>
-        ` : ''}
+          ${window.auth.isAdmin() ? `
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.openChangeTeamSlotModal('${game.code}', '${categoryId}')" style="background: #028090; border-color: #028090; font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem;">
+              ✏️ Editar Estados do Confronto
+            </button>
+          ` : ''}
+        </div>
 
         ${game.is_bye ? `
           <div style="padding: 1.25rem; text-align: center; background: #ecfdf5; border: 1px solid #10b981; border-radius: var(--radius-md); color: #065f46; font-weight: 600;">
@@ -160,10 +160,10 @@ export function openMatchModal(gameCode, categoryId = 'prof') {
               </div>
             </div>
 
-            <!-- Status e Grafo Destino Preview -->
+            <!-- Status e Aviso de Organização Manual -->
             <div style="font-size: 0.825rem; color: var(--text-muted); background: var(--bg-subtle); padding: 0.75rem; border-radius: var(--radius-sm);">
-              <div>🔄 <strong>Propagação do Vencedor:</strong> ${game.proxima_fase ? `Avança para o jogo ${game.proxima_fase} (${game.proxima_fase_slot})` : 'Final / Sem próximo jogo'}</div>
-              <div>🔄 <strong>Propagação do Perdedor:</strong> ${game.proxima_fase_perdedor ? `Avança para a Chave Reversa ${game.proxima_fase_perdedor}` : 'Eliminado / Sem chave reversa'}</div>
+              <div>📝 <strong>Organização Manual:</strong> Após a 1ª Fase, nenhum vencedor ou perdedor avança automaticamente — preencha os confrontos seguintes manualmente.</div>
+              ${game.proxima_fase ? `<div style="margin-top: 0.2rem;">📍 <em>Referência na chave:</em> ${game.proxima_fase}${game.proxima_fase_perdedor ? ` • Reversa: ${game.proxima_fase_perdedor}` : ''}</div>` : ''}
             </div>
           </form>
         `}
@@ -172,7 +172,7 @@ export function openMatchModal(gameCode, categoryId = 'prof') {
       <div class="modal-footer">
         <button type="button" class="btn btn-outline" onclick="document.getElementById('match-modal-overlay').classList.remove('active')">Fechar</button>
         ${(!game.is_bye && window.auth.isAdmin()) ? `
-          <button type="button" class="btn btn-primary" id="btn-save-modal-match">Salvar e Propagar Resultado</button>
+          <button type="button" class="btn btn-primary" id="btn-save-modal-match">Salvar Resultado</button>
         ` : ''}
       </div>
     </div>
@@ -1746,9 +1746,13 @@ export function openChangeTeamSlotModal(gameCode, categoryId = 'prof') {
       if (isFirstRound) {
         store.updateFirstRoundMatch(categoryId, gameCode, teamAId || null, teamBId || null, isByeMatch, effectiveByeSlot);
       } else {
-        // Para fases além da 1ª: atualiza ambos os lados
-        store.updateMatchTeamSlot(categoryId, gameCode, 'A', isByeA ? 'BYE' : (teamAId || ''));
-        store.updateMatchTeamSlot(categoryId, gameCode, 'B', isByeB ? 'BYE' : (teamBId || ''));
+        // Para fases além da 1ª: organização manual atômica de ambos os lados (sem propagação automática)
+        store.updateMatchTeams(
+          categoryId,
+          gameCode,
+          isByeA ? 'BYE' : (teamAId || null),
+          isByeB ? 'BYE' : (teamBId || null)
+        );
       }
 
       overlay.classList.remove('active');
