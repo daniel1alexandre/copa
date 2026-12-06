@@ -62,7 +62,7 @@ export function getMatchSlotLineBadge(game, slot) {
 }
 
 let currentCategory = 'prof';
-let currentSubtab = 'principal'; // principal | reversa_5_8 | reversa_9_16 | reversa_17_24 | reversa_25_27
+let currentSubtab = 'principal'; // principal | reversa_5_8 | reversa_9_16 | reversa_13_16 | reversa_17_24 | reversa_25_27
 let currentViewMode = 'tree'; // tree | table
 let bracketFitScreen = true; // Por padrão, tudo em 1 tela única sem rolagem horizontal
 let lastRenderedViewKey = null;
@@ -418,7 +418,14 @@ export function getBracketSubtabHeaderInfo(subtab) {
       title: 'Perdedor P2',
       tag: 'Chave Reversa 9º–16º Lugar',
       badge: '🔄',
-      desc: 'Confrontos dos Perdedores da 2ª Rodada da Chave Principal / Oitavas de Final (P2) — Disputas de 9º ao 16º Lugar (9º-12º e 13º-16º)'
+      desc: 'Confrontos dos Perdedores da 2ª Rodada da Chave Principal / Oitavas de Final (P2) — Quartas de 9º-16º, semifinais e finais de 9º e 11º Lugar. Os perdedores das quartas seguem para a aba 13º–16º'
+    };
+  } else if (subtab === 'reversa_13_16') {
+    return {
+      title: 'Perdedores 9º–16º',
+      tag: 'Chave Reversa 13º–16º Lugar',
+      badge: '🔄',
+      desc: 'Perdedores das Quartas 9º–16º — Semifinais (R9_1×R9_2 e R9_3×R9_4, espelho da árvore) e disputas de 13º/14º e 15º/16º Lugar'
     };
   } else if (subtab === 'reversa_17_24' || subtab === 'reversa_17_27') {
     return {
@@ -474,7 +481,9 @@ export function renderBracket() {
   } else if (currentSubtab === 'reversa_5_8') {
     filteredGames = allCategoryGames.filter(g => g.bracket === 'reversa_5_8');
   } else if (currentSubtab === 'reversa_9_16') {
-    filteredGames = allCategoryGames.filter(g => ['reversa_9_16', 'reversa_9_12', 'reversa_13_16'].includes(g.bracket));
+    filteredGames = allCategoryGames.filter(g => ['reversa_9_16', 'reversa_9_12'].includes(g.bracket));
+  } else if (currentSubtab === 'reversa_13_16') {
+    filteredGames = allCategoryGames.filter(g => g.bracket === 'reversa_13_16');
   } else if (currentSubtab === 'reversa_17_24' || currentSubtab === 'reversa_17_27') {
     filteredGames = allCategoryGames.filter(g => 
       ['reversa_17_24', 'reversa_17_27', 'reversa_17_20', 'reversa_21_24'].includes(g.bracket) &&
@@ -629,6 +638,9 @@ export function renderBracket() {
       </button>
       <button class="bracket-subtab-btn ${currentSubtab === 'reversa_9_16' ? 'active' : ''}" onclick="window.switchBracketSubtab('reversa_9_16')">
         🔄 Perdedores das Oitavas (9º–16º)
+      </button>
+      <button class="bracket-subtab-btn ${currentSubtab === 'reversa_13_16' ? 'active' : ''}" onclick="window.switchBracketSubtab('reversa_13_16')">
+        🔄 Perdedores das Quartas 9º–16º (13º–16º)
       </button>
       <button class="bracket-subtab-btn ${(currentSubtab === 'reversa_17_24' || currentSubtab === 'reversa_17_27') ? 'active' : ''}" onclick="window.switchBracketSubtab('reversa_17_24')">
         🔄 Perdedores da 1ª Fase (17º–24º)
@@ -809,7 +821,11 @@ function getColumnDisputeBadge(faseName) {
   }
   if (faseName.includes('9º-16º')) {
     if (/semi/i.test(faseName)) return '⚔️ Valendo 9º ao 12º Lugar (1 jogo por quadrante)';
-    if (/final/i.test(faseName)) return '🎯 Disputas: 9º, 11º, 13º e 15º Lugar';
+    if (/final/i.test(faseName)) return '🎯 Disputas: 9º e 11º Lugar';
+  }
+  if (faseName.includes('13º-16º')) {
+    if (/semi/i.test(faseName)) return '⚔️ Valendo 13º ao 16º Lugar (1 jogo por quadrante)';
+    if (/final/i.test(faseName)) return '🎯 Disputas: 13º e 15º Lugar';
   }
   if (faseName.includes('17º') || faseName.includes('24º')) {
     if (/semi/i.test(faseName)) return '⚔️ Valendo 17º ao 20º Lugar (1 jogo por quadrante)';
@@ -1170,6 +1186,9 @@ function getMatchQuadrantCategory(game) {
   if (code === 'R9_1' || code === 'R9_2' || code === 'R9_SEMI_1') return 'left';
   if (code === 'R9_3' || code === 'R9_4' || code === 'R9_SEMI_2') return 'right';
 
+  if (code === 'R13_SEMI_1') return 'left';
+  if (code === 'R13_SEMI_2') return 'right';
+
   if (code === 'R17_1' || code === 'R17_2' || code === 'R17_3' || code === 'R17_4' || code === 'R17_Q1' || code === 'R17_Q2' || code === 'R17_SEMI_1') return 'left';
   if (code === 'R17_5' || code === 'R17_6' || code === 'R17_7' || code === 'R17_8' || code === 'R17_Q3' || code === 'R17_Q4' || code === 'R17_SEMI_2') return 'right';
 
@@ -1263,12 +1282,14 @@ function renderTreeBracket(games, subtab) {
     'Semifinal',
     'Semifinais (5º-8º)',
     'Semifinais (9º-16º)',
+    'Semifinais (13º-16º)',
     'Semifinais (17º-24º)',
     'Semifinais (17º-27º)',
     'Semifinais (25º-27º)',
     'Finais',
     'Finais (5º-8º)',
     'Finais (9º-16º)',
+    'Finais (13º-16º)',
     'Finais (17º ao 24º)',
     'Finais (17º-27º)',
     'Final (25º e 26º Lugar)'
