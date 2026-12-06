@@ -830,47 +830,61 @@ export function syncFirstRoundLosers(games = []) {
   return games;
 }
 
+// Zera o resultado de um confronto (mantém equipes e BYE), usado quando um time que o alimentava mudou
+function resetGameResult(game) {
+  game.placar_confronto = '';
+  game.resultado_jogo1 = null; game.placar_jogo1 = '';
+  game.resultado_jogo2 = null; game.placar_jogo2 = '';
+  game.resultado_jogo3 = null; game.placar_jogo3 = '';
+  game.vitorias_a = 0;
+  game.vitorias_b = 0;
+  game.vencedor_id = null;
+  game.perdedor_id = null;
+  if (game.is_bye) {
+    game.status = 'aguardando';
+  } else {
+    game.status = (game.lado_a && game.lado_b) ? 'em espera' : 'aguardando';
+  }
+}
+
+// Remove uma equipe (vencedora ou perdedora de "game") do confronto seguinte e desfaz em cascata
+// qualquer resultado que dependa dela, nas chaves de vencedores e nas chaves reversas.
+export function clearTeamDownstream(games, game, kind, teamId, depth = 0) {
+  if (!Array.isArray(games) || !game || !teamId || depth > 20) return;
+
+  const isWinner = kind === 'winner';
+  const targetCode = isWinner ? game.proxima_fase : game.proxima_fase_perdedor;
+  const targetSlot = isWinner ? game.proxima_fase_slot : game.proxima_fase_perdedor_slot;
+  if (!targetCode) return;
+
+  const next = games.find(g => g.code === targetCode);
+  if (!next) return;
+
+  const slotKey = targetSlot === 'A' ? 'lado_a' : (targetSlot === 'B' ? 'lado_b' : null);
+  const holdsTeam = slotKey
+    ? next[slotKey]?.id === teamId
+    : (next.lado_a?.id === teamId || next.lado_b?.id === teamId);
+  if (!holdsTeam) return;
+
+  // Resultados já lançados no confronto seguinte deixam de valer: desfaz o que ele propagou
+  if (next.vencedor_id) clearTeamDownstream(games, next, 'winner', next.vencedor_id, depth + 1);
+  if (next.perdedor_id) clearTeamDownstream(games, next, 'loser', next.perdedor_id, depth + 1);
+
+  if (slotKey) {
+    next[slotKey] = null;
+  } else if (next.lado_a?.id === teamId) {
+    next.lado_a = null;
+  } else {
+    next.lado_b = null;
+  }
+  resetGameResult(next);
+}
+
 // Remove propagação de vencedor/perdedor gerada por um confronto pós-1ª Fase
 export function clearPostFirstRoundPropagation(games, game, oldWinnerId, oldLoserId, depth = 0) {
   if (!Array.isArray(games) || !game || isFirstRoundGame(game) || depth > 12) return;
-
-  if (oldWinnerId && game.proxima_fase) {
-    const nextGame = games.find(g => g.code === game.proxima_fase);
-    if (nextGame && (nextGame.status !== 'encerrado' || nextGame.is_bye)) {
-      const slot = game.proxima_fase_slot;
-      if (slot === 'A' && nextGame.lado_a?.id === oldWinnerId) {
-        nextGame.lado_a = null;
-      } else if (slot === 'B' && nextGame.lado_b?.id === oldWinnerId) {
-        nextGame.lado_b = null;
-      }
-      if (nextGame.is_bye && nextGame.vencedor_id === oldWinnerId) {
-        clearPostFirstRoundPropagation(games, nextGame, oldWinnerId, null, depth + 1);
-        nextGame.vencedor_id = null;
-        nextGame.status = 'aguardando';
-      } else if (!nextGame.is_bye && nextGame.status === 'em espera' && (!nextGame.lado_a || !nextGame.lado_b)) {
-        nextGame.status = 'aguardando';
-      }
-    }
-  }
-
-  if (oldLoserId && game.proxima_fase_perdedor) {
-    const revGame = games.find(g => g.code === game.proxima_fase_perdedor);
-    if (revGame && (revGame.status !== 'encerrado' || revGame.is_bye)) {
-      const slot = game.proxima_fase_perdedor_slot;
-      if (slot === 'A' && revGame.lado_a?.id === oldLoserId) {
-        revGame.lado_a = null;
-      } else if (slot === 'B' && revGame.lado_b?.id === oldLoserId) {
-        revGame.lado_b = null;
-      }
-      if (revGame.is_bye && revGame.vencedor_id === oldLoserId) {
-        clearPostFirstRoundPropagation(games, revGame, oldLoserId, null, depth + 1);
-        revGame.vencedor_id = null;
-        revGame.status = 'aguardando';
-      } else if (!revGame.is_bye && revGame.status === 'em espera' && (!revGame.lado_a || !revGame.lado_b)) {
-        revGame.status = 'aguardando';
-      }
-    }
-  }
+  if (oldWinnerId) clearTeamDownstream(games, game, 'winner', oldWinnerId, depth);
+  if (oldLoserId) clearTeamDownstream(games, game, 'loser', oldLoserId, depth);
 }
 
 // Propaga automaticamente vencedor, BYE e perdedor de um único confronto após a 1ª Fase
@@ -1143,8 +1157,17 @@ export function propagateMatchResult(games, gameCode, resultData) {
     const winnerTeam = isWinnerA ? game.lado_a : game.lado_b;
     const loserTeam = isWinnerA ? game.lado_b : game.lado_a;
 
-    game.vencedor_id = winnerTeam?.id || null;
-    game.perdedor_id = loserTeam?.id || null;
+    const newWinnerId = winnerTeam?.id || null;
+    const newLoserId = loserTeam?.id || null;
+
+    // Se o vencedor/perdedor mudou numa correção, desfaz o que dependia da decisão anterior
+    if (!isFirstRoundGame(game)) {
+      if (oldWinnerId && oldWinnerId !== newWinnerId) clearTeamDownstream(games, game, 'winner', oldWinnerId);
+      if (oldLoserId && oldLoserId !== newLoserId) clearTeamDownstream(games, game, 'loser', oldLoserId);
+    }
+
+    game.vencedor_id = newWinnerId;
+    game.perdedor_id = newLoserId;
     game.status = 'encerrado';
 
     // 1ª Fase não propaga automaticamente para Oitavas/R17; todas as fases após a 1ª Fase avançam vencedor e perdedor automaticamente

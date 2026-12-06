@@ -119,10 +119,6 @@ export function initBracketView() {
       const winnerTeam = isA ? game.lado_a : game.lado_b;
       const loserTeam = isA ? game.lado_b : game.lado_a;
 
-      game.status = 'encerrado';
-      game.vencedor_id = winnerTeam?.id || null;
-      game.perdedor_id = loserTeam?.id || null;
-
       const scoresObj = {
         resultado_jogo1: winnerChoice,
         placar_jogo1: `${valA} x ${valB}`,
@@ -137,10 +133,6 @@ export function initBracketView() {
       store.recordMatchResult(cat, code, scoresObj, summary);
       toast.show({ title: 'Resultado Salvo', message: `${getStateName(winnerTeam)} venceu o confronto ${code} (${valA} x ${valB})!`, type: 'success' });
     } else {
-      game.status = (valA > 0 || valB > 0) ? 'em andamento' : 'aguardando';
-      game.vencedor_id = null;
-      game.perdedor_id = null;
-
       const scoresObj = {
         resultado_jogo1: null,
         placar_jogo1: `${valA} x ${valB}`,
@@ -633,16 +625,16 @@ export function renderBracket() {
         🏆 1º a 4º (Chave Principal)
       </button>
       <button class="bracket-subtab-btn ${currentSubtab === 'reversa_5_8' ? 'active' : ''}" onclick="window.switchBracketSubtab('reversa_5_8')">
-        🔄 Perdedor P3 (5º–8º Lugar)
+        🔄 Perdedores das Quartas (5º–8º)
       </button>
       <button class="bracket-subtab-btn ${currentSubtab === 'reversa_9_16' ? 'active' : ''}" onclick="window.switchBracketSubtab('reversa_9_16')">
-        🔄 Perdedor P2 (9º–16º Lugar)
+        🔄 Perdedores das Oitavas (9º–16º)
       </button>
       <button class="bracket-subtab-btn ${(currentSubtab === 'reversa_17_24' || currentSubtab === 'reversa_17_27') ? 'active' : ''}" onclick="window.switchBracketSubtab('reversa_17_24')">
-        🔄 Perdedor P1 (17º–24º Lugar)
+        🔄 Perdedores da 1ª Fase (17º–24º)
       </button>
       <button class="bracket-subtab-btn ${currentSubtab === 'reversa_25_27' ? 'active' : ''}" onclick="window.switchBracketSubtab('reversa_25_27')">
-        🔄 25º a 27º (Chave Reversa)
+        🔄 Perdedores 17º–24º → 25º–27º
       </button>
     </div>
 
