@@ -441,12 +441,12 @@ export function createGraphBracket(federations, categoryId, categoryByes = []) {
       perdedor_id: null,
       proxima_fase: i <= 2 ? 'R9_SEMI_1' : 'R9_SEMI_2', // Vencedores disputam 9º-12º
       proxima_fase_slot: i % 2 === 1 ? 'A' : 'B',
-      proxima_fase_perdedor: i <= 2 ? 'R13_SEMI_1' : 'R13_SEMI_2', // Perdedores disputam 13º-16º
+      proxima_fase_perdedor: i <= 2 ? 'R13_FINAL' : 'R13_15LUGAR', // Perdedores vão direto às disputas de 13º e 15º
       proxima_fase_perdedor_slot: i % 2 === 1 ? 'A' : 'B'
     });
   }
 
-  // Semis e Finais 9º–12º
+  // Semis 9º–12º (1 por quadrante) e Finais 9º–16º (4 disputas no centro)
   games.push({
     id: 'g_rev_r9_s1',
     code: 'R9_SEMI_1',
@@ -486,30 +486,6 @@ export function createGraphBracket(federations, categoryId, categoryByes = []) {
     fase: 'Finais (9º-16º)',
     descricao: 'Disputa 11º Lugar',
     lado_a: null, lado_b: null, is_bye: false, status: 'aguardando'
-  });
-
-  // Semis e Finais 13º–16º
-  games.push({
-    id: 'g_rev_r13_s1',
-    code: 'R13_SEMI_1',
-    categoria_id: categoryId,
-    bracket: 'reversa_9_16',
-    fase: 'Semifinais (9º-16º)',
-    descricao: 'Semifinal 13º-16º (A)',
-    lado_a: null, lado_b: null, is_bye: false, status: 'aguardando',
-    proxima_fase: 'R13_FINAL', proxima_fase_slot: 'A',
-    proxima_fase_perdedor: 'R13_15LUGAR', proxima_fase_perdedor_slot: 'A'
-  });
-  games.push({
-    id: 'g_rev_r13_s2',
-    code: 'R13_SEMI_2',
-    categoria_id: categoryId,
-    bracket: 'reversa_9_16',
-    fase: 'Semifinais (9º-16º)',
-    descricao: 'Semifinal 13º-16º (B)',
-    lado_a: null, lado_b: null, is_bye: false, status: 'aguardando',
-    proxima_fase: 'R13_FINAL', proxima_fase_slot: 'B',
-    proxima_fase_perdedor: 'R13_15LUGAR', proxima_fase_perdedor_slot: 'B'
   });
   games.push({
     id: 'g_rev_r13_final',
@@ -583,7 +559,7 @@ export function createGraphBracket(federations, categoryId, categoryByes = []) {
       status: 'aguardando',
       proxima_fase: i <= 2 ? 'R17_SEMI_1' : 'R17_SEMI_2',
       proxima_fase_slot: i % 2 === 1 ? 'A' : 'B',
-      proxima_fase_perdedor: i <= 2 ? 'R21_SEMI_1' : 'R21_SEMI_2',
+      proxima_fase_perdedor: i <= 2 ? 'R21_FINAL' : 'R21_23LUGAR', // Perdedores vão direto às disputas de 21º e 23º
       proxima_fase_perdedor_slot: i % 2 === 1 ? 'A' : 'B'
     });
   }
@@ -617,7 +593,7 @@ export function createGraphBracket(federations, categoryId, categoryByes = []) {
     });
   }
 
-  // Semifinais 17º-20º e 21º-24º
+  // Semifinais 17º-20º (1 por quadrante: esquerda R17_SEMI_1 e direita R17_SEMI_2)
   games.push({
     id: 'g_rev_r17_s1',
     code: 'R17_SEMI_1',
@@ -639,29 +615,6 @@ export function createGraphBracket(federations, categoryId, categoryByes = []) {
     lado_a: null, lado_b: null, is_bye: false, status: 'aguardando',
     proxima_fase: 'R17_FINAL', proxima_fase_slot: 'B',
     proxima_fase_perdedor: 'R17_19LUGAR', proxima_fase_perdedor_slot: 'B'
-  });
-
-  games.push({
-    id: 'g_rev_r21_s1',
-    code: 'R21_SEMI_1',
-    categoria_id: categoryId,
-    bracket: 'reversa_17_24',
-    fase: 'Semifinais (17º-24º)',
-    descricao: 'Semifinal 21º-24º (A)',
-    lado_a: null, lado_b: null, is_bye: false, status: 'aguardando',
-    proxima_fase: 'R21_FINAL', proxima_fase_slot: 'A',
-    proxima_fase_perdedor: 'R21_23LUGAR', proxima_fase_perdedor_slot: 'A'
-  });
-  games.push({
-    id: 'g_rev_r21_s2',
-    code: 'R21_SEMI_2',
-    categoria_id: categoryId,
-    bracket: 'reversa_17_24',
-    fase: 'Semifinais (17º-24º)',
-    descricao: 'Semifinal 21º-24º (B)',
-    lado_a: null, lado_b: null, is_bye: false, status: 'aguardando',
-    proxima_fase: 'R21_FINAL', proxima_fase_slot: 'B',
-    proxima_fase_perdedor: 'R21_23LUGAR', proxima_fase_perdedor_slot: 'B'
   });
 
   // Semifinais 25º-27º
@@ -758,9 +711,18 @@ export function isSlotVagaLivre(games, game, slot) {
   return false;
 }
 
-// Normaliza metadados (fase, bracket, descrição) para corrigir eventuais strings corrompidas
+// Normaliza metadados (fase, bracket, descrição) para corrigir eventuais strings corrompidas e alinhar o grafo
 export function normalizeCategoryGames(games = []) {
   if (!Array.isArray(games)) return games;
+
+  // Remove semifinais secundárias obsoletas (R13_SEMI_1/2 e R21_SEMI_1/2): cada quadrante tem apenas 1 semifinal
+  for (let i = games.length - 1; i >= 0; i--) {
+    const code = games[i]?.code;
+    if (code === 'R13_SEMI_1' || code === 'R13_SEMI_2' || code === 'R21_SEMI_1' || code === 'R21_SEMI_2') {
+      games.splice(i, 1);
+    }
+  }
+
   games.forEach(g => {
     if (!g || !g.code) return;
     const mR32 = g.code.match(/^C([1-9]|1[0-6])$/);
@@ -801,6 +763,28 @@ export function normalizeCategoryGames(games = []) {
       g.fase = 'Finais';
       return;
     }
+    if (g.code.startsWith('R9_') || g.code.startsWith('R13_')) {
+      g.bracket = 'reversa_9_16';
+      const mR9Q = g.code.match(/^R9_([1-4])$/);
+      if (mR9Q) {
+        const idx = parseInt(mR9Q[1], 10);
+        g.fase = 'Quartas de Final (9º-16º)';
+        g.proxima_fase = idx <= 2 ? 'R9_SEMI_1' : 'R9_SEMI_2';
+        g.proxima_fase_slot = idx % 2 === 1 ? 'A' : 'B';
+        g.proxima_fase_perdedor = idx <= 2 ? 'R13_FINAL' : 'R13_15LUGAR';
+        g.proxima_fase_perdedor_slot = idx % 2 === 1 ? 'A' : 'B';
+      } else if (g.code === 'R9_SEMI_1' || g.code === 'R9_SEMI_2') {
+        const idx = g.code.endsWith('1') ? 1 : 2;
+        g.fase = 'Semifinais (9º-16º)';
+        g.proxima_fase = 'R9_FINAL';
+        g.proxima_fase_slot = idx === 1 ? 'A' : 'B';
+        g.proxima_fase_perdedor = 'R9_11LUGAR';
+        g.proxima_fase_perdedor_slot = idx === 1 ? 'A' : 'B';
+      } else {
+        g.fase = 'Finais (9º-16º)';
+      }
+      return;
+    }
     if (g.code.startsWith('R25_')) {
       g.bracket = 'reversa_25_27';
       if (g.code.startsWith('R25_Q')) g.fase = 'Quartas de Final (25º-27º)';
@@ -810,10 +794,26 @@ export function normalizeCategoryGames(games = []) {
     }
     if (g.bracket === 'reversa_17_27' || g.code.startsWith('R17_') || g.code.startsWith('R21_')) {
       g.bracket = 'reversa_17_24';
-      if (/^R17_[1-8]$/.test(g.code)) g.fase = '1ª Rodada (17º-24º)';
-      else if (g.code.startsWith('R17_Q')) g.fase = 'Quartas de Final (17º-24º)';
-      else if (g.code.includes('_SEMI')) g.fase = 'Semifinais (17º-24º)';
-      else if (g.code.includes('_FINAL') || g.code.includes('_19LUGAR') || g.code.includes('_23LUGAR')) g.fase = 'Finais (17º ao 24º)';
+      const mR17Q = g.code.match(/^R17_Q([1-4])$/);
+      if (/^R17_[1-8]$/.test(g.code)) {
+        g.fase = '1ª Rodada (17º-24º)';
+      } else if (mR17Q) {
+        const idx = parseInt(mR17Q[1], 10);
+        g.fase = 'Quartas de Final (17º-24º)';
+        g.proxima_fase = idx <= 2 ? 'R17_SEMI_1' : 'R17_SEMI_2';
+        g.proxima_fase_slot = idx % 2 === 1 ? 'A' : 'B';
+        g.proxima_fase_perdedor = idx <= 2 ? 'R21_FINAL' : 'R21_23LUGAR';
+        g.proxima_fase_perdedor_slot = idx % 2 === 1 ? 'A' : 'B';
+      } else if (g.code === 'R17_SEMI_1' || g.code === 'R17_SEMI_2') {
+        const idx = g.code.endsWith('1') ? 1 : 2;
+        g.fase = 'Semifinais (17º-24º)';
+        g.proxima_fase = 'R17_FINAL';
+        g.proxima_fase_slot = idx === 1 ? 'A' : 'B';
+        g.proxima_fase_perdedor = 'R17_19LUGAR';
+        g.proxima_fase_perdedor_slot = idx === 1 ? 'A' : 'B';
+      } else if (g.code.includes('_FINAL') || g.code.includes('_19LUGAR') || g.code.includes('_23LUGAR')) {
+        g.fase = 'Finais (17º ao 24º)';
+      }
     }
   });
   return games;
@@ -1422,7 +1422,7 @@ export function calculateCategoryPlacements(games = [], pointsTable = {}, partic
   }
 
   // 8. CHAVE REVERSA 9º–16º LUGAR
-  const r9Quarts = games.filter(g => ['R9_Q1', 'R9_Q2', 'R9_Q3', 'R9_Q4'].includes(g.code));
+  const r9Quarts = games.filter(g => ['R9_1', 'R9_2', 'R9_3', 'R9_4'].includes(g.code));
   r9Quarts.forEach(g => {
     if (g.lado_a) registerPoints(g.lado_a, pointsTable[16] || 12, 'Disputa 9º–16º Lugar', 16, 2);
     if (g.lado_b) registerPoints(g.lado_b, pointsTable[16] || 12, 'Disputa 9º–16º Lugar', 16, 2);
@@ -1432,19 +1432,11 @@ export function calculateCategoryPlacements(games = [], pointsTable = {}, partic
     }
   });
 
-  const r9Semis = games.filter(g => ['R9_S1', 'R9_S2'].includes(g.code));
+  const r9Semis = games.filter(g => ['R9_SEMI_1', 'R9_SEMI_2'].includes(g.code));
   r9Semis.forEach(g => {
     if (g.status === 'encerrado' && g.vencedor_id) {
       const winner = g.lado_a?.id === g.vencedor_id ? g.lado_a : g.lado_b;
       if (winner) registerPoints(winner, pointsTable[10] || 21, 'Disputa 9º Lugar', 10, 4);
-    }
-  });
-
-  const r13Semis = games.filter(g => ['R13_S1', 'R13_S2'].includes(g.code));
-  r13Semis.forEach(g => {
-    if (g.status === 'encerrado' && g.vencedor_id) {
-      const winner = g.lado_a?.id === g.vencedor_id ? g.lado_a : g.lado_b;
-      if (winner) registerPoints(winner, pointsTable[14] || 14, 'Disputa 13º Lugar', 14, 3);
     }
   });
 

@@ -816,12 +816,12 @@ function getColumnDisputeBadge(faseName) {
     if (/final/i.test(faseName)) return '🎯 Disputas de 5º/6º e 7º/8º Lugar';
   }
   if (faseName.includes('9º-16º')) {
-    if (/semi/i.test(faseName)) return '⚔️ Valendo 9º ao 16º Lugar (9º-12º e 13º-16º)';
-    if (/final/i.test(faseName)) return '🎯 Disputas de 9º ao 16º Lugar';
+    if (/semi/i.test(faseName)) return '⚔️ Valendo 9º ao 12º Lugar (1 jogo por quadrante)';
+    if (/final/i.test(faseName)) return '🎯 Disputas: 9º, 11º, 13º e 15º Lugar';
   }
   if (faseName.includes('17º') || faseName.includes('24º')) {
-    if (/semi/i.test(faseName)) return '⚔️ Valendo 17º ao 24º Lugar (17º-20º e 21º-24º)';
-    if (/final/i.test(faseName)) return '🎯 Disputas de 17º ao 24º Lugar';
+    if (/semi/i.test(faseName)) return '⚔️ Valendo 17º ao 20º Lugar (1 jogo por quadrante)';
+    if (/final/i.test(faseName)) return '🎯 Disputas: 17º, 19º, 21º e 23º Lugar';
   }
   if (faseName.includes('25º') || faseName.includes('27º')) {
     if (/semi/i.test(faseName)) return '⚔️ Valendo 25º ao 27º Lugar';
@@ -1175,11 +1175,11 @@ function getMatchQuadrantCategory(game) {
   if (code === 'R5_SEMI_1') return 'left';
   if (code === 'R5_SEMI_2') return 'right';
 
-  if (code === 'R9_1' || code === 'R9_2' || code === 'R9_SEMI_1' || code === 'R13_SEMI_1') return 'left';
-  if (code === 'R9_3' || code === 'R9_4' || code === 'R9_SEMI_2' || code === 'R13_SEMI_2') return 'right';
+  if (code === 'R9_1' || code === 'R9_2' || code === 'R9_SEMI_1') return 'left';
+  if (code === 'R9_3' || code === 'R9_4' || code === 'R9_SEMI_2') return 'right';
 
-  if (code === 'R17_1' || code === 'R17_2' || code === 'R17_3' || code === 'R17_4' || code === 'R17_Q1' || code === 'R17_Q2' || code === 'R17_SEMI_1' || code === 'R21_SEMI_1') return 'left';
-  if (code === 'R17_5' || code === 'R17_6' || code === 'R17_7' || code === 'R17_8' || code === 'R17_Q3' || code === 'R17_Q4' || code === 'R17_SEMI_2' || code === 'R21_SEMI_2') return 'right';
+  if (code === 'R17_1' || code === 'R17_2' || code === 'R17_3' || code === 'R17_4' || code === 'R17_Q1' || code === 'R17_Q2' || code === 'R17_SEMI_1') return 'left';
+  if (code === 'R17_5' || code === 'R17_6' || code === 'R17_7' || code === 'R17_8' || code === 'R17_Q3' || code === 'R17_Q4' || code === 'R17_SEMI_2') return 'right';
 
   if (code === 'R25_Q1' || code === 'R25_Q2' || code === 'R25_SEMI_1') return 'left';
   if (code === 'R25_Q3' || code === 'R25_Q4' || code === 'R25_SEMI_2') return 'right';
@@ -1290,15 +1290,23 @@ function renderTreeBracket(games, subtab) {
     return (idxA !== -1) ? -1 : 1;
   });
 
-  // Centro (Finais): C31 no topo, C32 abaixo
+  // Centro (Finais): ordenação hierárquica (1º/2º, 3º/4º, ..., 17º, 19º, 21º, 23º)
+  const CENTER_CODE_ORDER = [
+    'C31', 'C32',
+    'R5_FINAL', 'R5_7LUGAR',
+    'R9_FINAL', 'R9_11LUGAR', 'R13_FINAL', 'R13_15LUGAR',
+    'R17_FINAL', 'R17_19LUGAR', 'R21_FINAL', 'R21_23LUGAR',
+    'R25_FINAL'
+  ];
   const sortedCenterEntries = Array.from(centerPhases.entries());
   sortedCenterEntries.forEach(([, pGames]) => {
     pGames.sort((a, b) => {
-      if (a.code === 'C31') return -1;
-      if (b.code === 'C31') return 1;
-      if (a.code === 'C32') return 1;
-      if (b.code === 'C32') return -1;
-      return 0;
+      const idxA = CENTER_CODE_ORDER.indexOf(a.code);
+      const idxB = CENTER_CODE_ORDER.indexOf(b.code);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+      return (a.code || '').localeCompare(b.code || '');
     });
   });
 
@@ -1342,16 +1350,16 @@ function renderTreeBracket(games, subtab) {
     }
 
     const centerTrophyBanner = isCenter ? `
-      <div class="qatar-center-trophy-banner">
-        <div class="qatar-trophy-icon">🏆</div>
-        <div class="qatar-trophy-title">
+      <div class="qatar-center-trophy-banner" style="${phaseGames.length >= 4 ? 'padding: 0.45rem 0.5rem; margin-bottom: 0.5rem;' : ''}">
+        <div class="qatar-trophy-icon" style="${phaseGames.length >= 4 ? 'font-size: 2.3rem; margin-bottom: 0.15rem;' : ''}">🏆</div>
+        <div class="qatar-trophy-title" style="${phaseGames.length >= 4 ? 'font-size: 0.82rem;' : ''}">
           Copa das Federações 2026
         </div>
-        <div class="qatar-trophy-subtitle">
+        <div class="qatar-trophy-subtitle" style="${phaseGames.length >= 4 ? 'font-size: 0.62rem;' : ''}">
           Campeonato Brasileiro de Beach Tennis CBT
         </div>
         <div class="qatar-final-badge">
-          ★ GRANDE FINAL ★
+          ${subtab === 'principal' ? '★ GRANDE FINAL ★' : '★ DISPUTAS FINAIS ★'}
         </div>
       </div>
     ` : '';
