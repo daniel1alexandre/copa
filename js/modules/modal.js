@@ -68,8 +68,8 @@ export function openMatchModal(gameCode, categoryId = 'prof') {
             <strong style="color: #1e40af; font-size: 0.9rem;">⚙️ Estados deste Confronto (${game.code}):</strong>
             <p style="margin: 0.2rem 0 0 0; font-size: 0.8rem; color: #1e3a8a;">
               ${(game.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(game.code || ''))
-                ? 'Defina os estados ou BYE deste jogo com a lista de seleção, estados clareados e checks.'
-                : 'Organize manualmente os estados deste confronto (todos os confrontos após a 1ª Fase são manuais).'}
+                ? 'Confronto da 1ª Fase (manual). Vencedores, perdedores e BYEs desta fase não preenchem Oitavas/R17 automaticamente.'
+                : 'Defina ou ajuste manualmente os estados/BYE deste confronto. Vencedor, BYE e perdedor desta fase avançam automaticamente.'}
             </p>
           </div>
           ${window.auth.isAdmin() ? `
@@ -160,10 +160,14 @@ export function openMatchModal(gameCode, categoryId = 'prof') {
               </div>
             </div>
 
-            <!-- Status e Aviso de Organização Manual -->
+            <!-- Status e Grafo Destino Preview -->
             <div style="font-size: 0.825rem; color: var(--text-muted); background: var(--bg-subtle); padding: 0.75rem; border-radius: var(--radius-sm);">
-              <div>📝 <strong>Organização Manual:</strong> Após a 1ª Fase, nenhum vencedor ou perdedor avança automaticamente — preencha os confrontos seguintes manualmente.</div>
-              ${game.proxima_fase ? `<div style="margin-top: 0.2rem;">📍 <em>Referência na chave:</em> ${game.proxima_fase}${game.proxima_fase_perdedor ? ` • Reversa: ${game.proxima_fase_perdedor}` : ''}</div>` : ''}
+              ${(game.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(game.code || '')) ? `
+                <div>📝 <strong>Saída da 1ª Fase Manual:</strong> Os confrontos de Oitavas e Repescagem (R17) são definidos manualmente após a 1ª Fase.</div>
+              ` : `
+                <div>🔄 <strong>Avanço Automático do Vencedor / BYE:</strong> ${game.proxima_fase ? `Segue automaticamente para ${game.proxima_fase} (${game.proxima_fase_slot || 'A/B'})` : 'Final / Sem próximo jogo'}</div>
+                <div>🔄 <strong>Avanço Automático do Perdedor:</strong> ${game.proxima_fase_perdedor ? `Segue automaticamente para ${game.proxima_fase_perdedor} (${game.proxima_fase_perdedor_slot || 'A/B'})` : 'Eliminado / Sem disputa reversa'}</div>
+              `}
             </div>
           </form>
         `}
@@ -172,7 +176,7 @@ export function openMatchModal(gameCode, categoryId = 'prof') {
       <div class="modal-footer">
         <button type="button" class="btn btn-outline" onclick="document.getElementById('match-modal-overlay').classList.remove('active')">Fechar</button>
         ${(!game.is_bye && window.auth.isAdmin()) ? `
-          <button type="button" class="btn btn-primary" id="btn-save-modal-match">Salvar Resultado</button>
+          <button type="button" class="btn btn-primary" id="btn-save-modal-match">${(game.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(game.code || '')) ? 'Salvar Resultado' : 'Salvar e Propagar Resultado'}</button>
         ` : ''}
       </div>
     </div>

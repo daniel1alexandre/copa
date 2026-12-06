@@ -1,7 +1,7 @@
 // Armazenamento central com persistência em localStorage e reatividade
 import { INITIAL_FEDERATIONS, INITIAL_ATHLETES, CBT_OFFICIAL_ATHLETES_VERSION, getAthleteGender } from './federations.js';
 import { INITIAL_CATEGORIES, DEFAULT_POINTS_TABLE, INITIAL_COURTS, INITIAL_TOURNAMENT } from './categories.js';
-import { createGraphBracket, propagateMatchResult, revertMatchResult, updateFirstRoundMatch, propagateAllByes, normalizeCategoryGames, syncFirstRoundLosers } from '../modules/bracketEngine.js';
+import { createGraphBracket, propagateMatchResult, revertMatchResult, updateFirstRoundMatch, propagateAllByes, normalizeCategoryGames, syncFirstRoundLosers, isFirstRoundGame, propagatePostFirstRoundFrom, clearPostFirstRoundPropagation } from '../modules/bracketEngine.js';
 
 const STORAGE_KEY = 'copa_federacoes_2026_db_v1';
 
@@ -980,13 +980,16 @@ class AppStore {
     const isByeChosen = newTeamId === 'BYE' || newTeamId === 'bye';
     const newTeam = (newTeamId && !isByeChosen) ? this.getFederation(newTeamId) : null;
 
-    if (game.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(game.code || '')) {
+    if (isFirstRoundGame(game)) {
       const currentTeamAId = slot === 'A' ? (isByeChosen ? null : (newTeam?.id || null)) : game.lado_a?.id;
       const currentTeamBId = slot === 'B' ? (isByeChosen ? null : (newTeam?.id || null)) : game.lado_b?.id;
       const isBye = isByeChosen;
       const byeSlot = isByeChosen ? slot : 'B';
       return this.updateFirstRoundMatch(categoryId, gameCode, currentTeamAId, currentTeamBId, isBye, byeSlot);
     }
+
+    const oldWinnerId = game.vencedor_id;
+    const oldLoserId = game.perdedor_id;
 
     // Para fases seguintes (Oitavas, Quartas, Semis, Finais, Repescagem)
     if (slot === 'A') {
@@ -995,6 +998,7 @@ class AppStore {
         game.is_bye = true;
         game.bye_slot = 'A';
         game.vencedor_id = game.lado_b?.id || null;
+        game.perdedor_id = null;
         game.status = game.vencedor_id ? 'encerrado' : 'aguardando';
       }
     } else {
@@ -1003,6 +1007,7 @@ class AppStore {
         game.is_bye = true;
         game.bye_slot = 'B';
         game.vencedor_id = game.lado_a?.id || null;
+        game.perdedor_id = null;
         game.status = game.vencedor_id ? 'encerrado' : 'aguardando';
       }
     }
@@ -1012,6 +1017,13 @@ class AppStore {
         game.is_bye = false;
         game.bye_slot = null;
         game.vencedor_id = null;
+        game.perdedor_id = null;
+      } else {
+        // Atualizou o time ativo do confronto que já possui BYE no outro lado
+        const activeTeam = game.bye_slot === 'A' ? game.lado_b : game.lado_a;
+        game.vencedor_id = activeTeam?.id || null;
+        game.perdedor_id = null;
+        game.status = game.vencedor_id ? 'encerrado' : 'aguardando';
       }
     }
 
@@ -1019,11 +1031,18 @@ class AppStore {
       game.status = (game.lado_a && game.lado_b) ? 'em espera' : 'aguardando';
     }
 
+    if (oldWinnerId && oldWinnerId !== game.vencedor_id) {
+      clearPostFirstRoundPropagation(games, game, oldWinnerId, oldLoserId);
+    }
+    if (game.is_bye && game.vencedor_id) {
+      propagatePostFirstRoundFrom(games, game);
+    }
+
     this.save();
     return { success: true, game };
   }
 
-  // Atualiza ambos os lados de um confronto manualmente (para qualquer fase após a 1ª Fase)
+  // Atualiza ambos os lados de um confronto manualmente e propaga BYEs/vencedores em fases pós-1ª Fase
   updateMatchTeams(categoryId, gameCode, teamAId = null, teamBId = null) {
     const games = this.getGames(categoryId);
     const game = games.find(g => g.code === gameCode);
@@ -1034,7 +1053,7 @@ class AppStore {
     const isByeMatch = isByeA || isByeB;
     const effectiveByeSlot = isByeA ? 'A' : (isByeB ? 'B' : 'B');
 
-    if (game.fase === '1ª Fase' || /^C([1-9]|1[0-6])$/.test(game.code || '')) {
+    if (isFirstRoundGame(game)) {
       return this.updateFirstRoundMatch(
         categoryId,
         gameCode,
@@ -1045,15 +1064,24 @@ class AppStore {
       );
     }
 
+    const oldWinnerId = game.vencedor_id;
+    const oldLoserId = game.perdedor_id;
     const teamA = (!isByeA && teamAId) ? this.getFederation(teamAId) : null;
     const teamB = (!isByeB && teamBId) ? this.getFederation(teamBId) : null;
 
     if (isByeMatch) {
+      const nextWinId = effectiveByeSlot === 'B' ? (teamA?.id || null) : (teamB?.id || null);
+      if (oldWinnerId && oldWinnerId !== nextWinId) {
+        clearPostFirstRoundPropagation(games, game, oldWinnerId, oldLoserId);
+      }
+      if (oldLoserId) {
+        clearPostFirstRoundPropagation(games, game, null, oldLoserId);
+      }
       game.is_bye = true;
       game.bye_slot = effectiveByeSlot;
       game.lado_a = effectiveByeSlot === 'A' ? null : teamA;
       game.lado_b = effectiveByeSlot === 'B' ? null : teamB;
-      game.vencedor_id = effectiveByeSlot === 'B' ? (teamA?.id || null) : (teamB?.id || null);
+      game.vencedor_id = nextWinId;
       game.perdedor_id = null;
       game.vitorias_a = 0;
       game.vitorias_b = 0;
@@ -1061,6 +1089,10 @@ class AppStore {
       game.resultado_jogo2 = null; game.placar_jogo2 = '';
       game.resultado_jogo3 = null; game.placar_jogo3 = '';
       game.status = game.vencedor_id ? 'encerrado' : 'aguardando';
+
+      if (game.vencedor_id) {
+        propagatePostFirstRoundFrom(games, game);
+      }
     } else {
       const prevA = game.lado_a?.id || null;
       const prevB = game.lado_b?.id || null;
@@ -1073,6 +1105,9 @@ class AppStore {
       game.lado_b = teamB;
 
       if (!teamA || !teamB || prevA !== nextA || prevB !== nextB) {
+        if (oldWinnerId || oldLoserId) {
+          clearPostFirstRoundPropagation(games, game, oldWinnerId, oldLoserId);
+        }
         // Se alguma equipe foi alterada ou removida, limpa o placar/resultado anterior desse confronto
         game.vencedor_id = null;
         game.perdedor_id = null;
@@ -1092,7 +1127,7 @@ class AppStore {
     return { success: true, game };
   }
 
-  // Define qualquer confronto (em qualquer fase) como BYE / Vaga Livre e avança a equipe diretamente
+  // Define qualquer confronto como BYE / Vaga Livre (e avança automaticamente nas fases após a 1ª Fase)
   setMatchAsBye(categoryId, gameCode, winningSide = 'A') {
     const games = this.getGames(categoryId);
     const game = games.find(g => g.code === gameCode);
@@ -1101,8 +1136,13 @@ class AppStore {
     const winTeam = winningSide === 'B' ? game.lado_b : game.lado_a;
     if (!winTeam) return { success: false, message: 'Nenhuma equipe selecionada para avançar.' };
 
+    const oldWinnerId = game.vencedor_id;
+    const oldLoserId = game.perdedor_id;
+
     game.is_bye = true;
     game.bye_slot = winningSide === 'B' ? 'A' : 'B';
+    if (winningSide === 'B') game.lado_a = null;
+    else game.lado_b = null;
     game.status = 'encerrado';
     game.vencedor_id = winTeam.id;
     game.perdedor_id = null;
@@ -1114,6 +1154,13 @@ class AppStore {
     game.placar_jogo2 = '';
     game.resultado_jogo3 = null;
     game.placar_jogo3 = '';
+
+    if (!isFirstRoundGame(game)) {
+      if ((oldWinnerId && oldWinnerId !== winTeam.id) || oldLoserId) {
+        clearPostFirstRoundPropagation(games, game, oldWinnerId !== winTeam.id ? oldWinnerId : null, oldLoserId);
+      }
+      propagatePostFirstRoundFrom(games, game);
+    }
 
     this.save();
     return { success: true, game, winTeam };

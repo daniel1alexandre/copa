@@ -1,6 +1,6 @@
 // Módulo de Visualização e Interação do Chaveamento
 import { store } from '../data/store.js';
-import { calculateCategoryPlacements, isSlotVagaLivre } from './bracketEngine.js';
+import { calculateCategoryPlacements, isSlotVagaLivre, isFirstRoundGame, clearPostFirstRoundPropagation } from './bracketEngine.js';
 import { openMatchModal, openEditFirstRoundCardModal, openMatchLineupModal } from './modal.js';
 import { toast } from './toast.js';
 
@@ -169,6 +169,12 @@ export function initBracketView() {
     if (!game) return;
 
     lastInteractionMatchCode = code;
+
+    const oldWinnerId = game.vencedor_id;
+    const oldLoserId = game.perdedor_id;
+    if (!isFirstRoundGame(game) && (oldWinnerId || oldLoserId)) {
+      clearPostFirstRoundPropagation(games, game, oldWinnerId, oldLoserId);
+    }
 
     game.placar_confronto = '';
     game.resultado_jogo1 = null;
@@ -1557,9 +1563,20 @@ function renderMatchCard(game, quadrantType = 'left') {
       nameDisplay = `<span title="${team.nome || team.uf}">${stateName}</span>`;
     } else {
       circleContent = '<span style="font-size: 0.8rem; color: #94a3b8; line-height: 1;">❓</span>';
-      const sourceStr = isFirstRound
+      let sourceStr = isFirstRound
         ? '-- Em Aberto --'
         : (isAdmin ? '-- Escolher Estado --' : '-- A Definir (Manual) --');
+      if (!isFirstRound) {
+        const postSourcesWin = allGames.filter(g => !isFirstRoundGame(g) && g.proxima_fase === game.code);
+        const postSourcesLose = allGames.filter(g => !isFirstRoundGame(g) && g.proxima_fase_perdedor === game.code);
+        const srcGame = postSourcesWin.find(g => g.proxima_fase_slot === slot)
+          || postSourcesWin[slot === 'A' ? 0 : 1]
+          || postSourcesLose.find(g => g.proxima_fase_perdedor_slot === slot)
+          || postSourcesLose[slot === 'A' ? 0 : 1];
+        if (srcGame) {
+          sourceStr = `Aguard. ${postSourcesLose.includes(srcGame) ? 'Perd.' : 'Venc.'} ${srcGame.code}`;
+        }
+      }
       nameDisplay = `<span style="color: #94a3b8; font-style: italic; font-size: 0.72rem;">${sourceStr}</span>`;
     }
 
