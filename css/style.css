@@ -1342,3 +1342,47 @@ body::before {
 
 
 
+
+/* ============================================================
+   CORREÇÕES VISUAIS — topo e tabelas no celular
+   ============================================================ */
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.topbar-container,
+.brand-section,
+.topbar-actions {
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .topbar-container {
+    flex-wrap: nowrap;
+  }
+
+  .brand-titles h1 {
+    white-space: normal;
+    line-height: 1.1;
+  }
+
+  .topbar-actions {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  #topbar-sync-status {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Cabeçalhos longos de tabelas não ficam cortados */
+.data-table th {
+  white-space: normal;
+  line-height: 1.2;
+}
