@@ -164,7 +164,7 @@ export function initBracketView() {
 
     const oldWinnerId = game.vencedor_id;
     const oldLoserId = game.perdedor_id;
-    if (!isFirstRoundGame(game) && (oldWinnerId || oldLoserId)) {
+    if (oldWinnerId || oldLoserId) {
       clearPostFirstRoundPropagation(games, game, oldWinnerId, oldLoserId);
     }
 
