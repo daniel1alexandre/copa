@@ -538,7 +538,7 @@ export function renderRankingHTML(rankedList, categories, currentSortCol = sortC
               ${categories.map(cat => {
                 const shortName = cat.nome.replace(/Categoria/gi, 'Cat.').replace(/Profissional/gi, 'Prof.');
                 return `
-                <th onclick="window.handleSortRanking('${cat.id}')" style="cursor: pointer; text-align: center; padding: 0.5rem; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${cat.nome}">
+                <th onclick="window.handleSortRanking('${cat.id}')" style="cursor: pointer; text-align: center; padding: 0.5rem; min-width: 74px; white-space: normal; line-height: 1.2; word-break: break-word;" title="${cat.nome}">
                   ${shortName} ${currentSortCol === cat.id ? (currentSortAsc ? '▲' : '▼') : '↕'}
                 </th>
               `}).join('')}

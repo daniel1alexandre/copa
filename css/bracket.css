@@ -1577,3 +1577,71 @@ input[type="number"]::-webkit-inner-spin-button {
 
 
 
+
+/* ============================================================
+   CORREÇÕES VISUAIS — textos cortados e responsividade
+   ============================================================ */
+
+/* Títulos dos confrontos e nomes de estados: quebram em até 2 linhas em vez de cortar */
+.qatar-match-title,
+.qatar-state-name,
+.bracket-tree-container.fit-to-screen .match-team-row span {
+  white-space: normal !important;
+  overflow: hidden;
+  text-overflow: clip !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.15;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/* Cabeçalho do card: o status desce para a linha de baixo em vez de espremer o título */
+.bracket-tree-container.fit-to-screen .match-card-header {
+  flex-wrap: wrap !important;
+  row-gap: 0.15rem;
+}
+
+.bracket-tree-container.fit-to-screen .qatar-match-title {
+  flex: 1 1 70px !important;
+}
+
+.bracket-tree-container.fit-to-screen .round-title {
+  white-space: normal !important;
+  text-overflow: clip !important;
+  overflow-wrap: anywhere;
+}
+
+/* Telas menores: sem espremer as colunas — usa rolagem horizontal */
+@media (max-width: 1100px) {
+  .bracket-tree-container.fit-to-screen {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .bracket-tree-container.fit-to-screen .bracket-rounds-wrapper {
+    width: max-content !important;
+    min-width: 100% !important;
+    max-width: none !important;
+    justify-content: flex-start !important;
+  }
+
+  .bracket-tree-container.fit-to-screen .bracket-round-column {
+    flex: 0 0 168px !important;
+    min-width: 168px !important;
+  }
+
+  .bracket-tree-container.fit-to-screen .bracket-round-column.is-center-finals {
+    flex: 0 0 200px !important;
+    min-width: 200px !important;
+  }
+}
+
+/* Selo de status compacto no modo "Tudo em 1 Tela" para o título do confronto respirar */
+.bracket-tree-container.fit-to-screen .bracket-match-card .badge-status {
+  font-size: 0.52rem !important;
+  padding: 0.08rem 0.3rem !important;
+  letter-spacing: 0;
+  flex-shrink: 0;
+}
