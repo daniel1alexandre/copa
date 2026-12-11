@@ -1,7 +1,7 @@
 // Armazenamento central com persistência em localStorage e reatividade
 import { INITIAL_FEDERATIONS, INITIAL_ATHLETES, CBT_OFFICIAL_ATHLETES_VERSION, getAthleteGender } from './federations.js';
 import { INITIAL_CATEGORIES, DEFAULT_POINTS_TABLE, INITIAL_COURTS, INITIAL_TOURNAMENT } from './categories.js';
-import { createGraphBracket, propagateMatchResult, revertMatchResult, updateFirstRoundMatch, propagateAllByes, normalizeCategoryGames, syncFirstRoundLosers, isFirstRoundGame, propagatePostFirstRoundFrom, clearPostFirstRoundPropagation } from '../modules/bracketEngine.js';
+import { createGraphBracket, propagateMatchResult, revertMatchResult, updateFirstRoundMatch, propagateAllByes, normalizeCategoryGames, syncFirstRoundLosers, isFirstRoundGame, propagatePostFirstRoundFrom, clearPostFirstRoundPropagation, applyStructuralByes } from '../modules/bracketEngine.js';
 
 const STORAGE_KEY = 'copa_federacoes_2026_db_v1';
 
@@ -1040,6 +1040,7 @@ class AppStore {
       propagatePostFirstRoundFrom(games, game);
     }
 
+    applyStructuralByes(games);
     this.save();
     return { success: true, game };
   }
@@ -1125,6 +1126,7 @@ class AppStore {
       }
     }
 
+    applyStructuralByes(games);
     this.save();
     return { success: true, game };
   }
@@ -1161,6 +1163,7 @@ class AppStore {
       clearPostFirstRoundPropagation(games, game, oldWinnerId !== winTeam.id ? oldWinnerId : null, oldLoserId);
     }
     propagatePostFirstRoundFrom(games, game);
+    applyStructuralByes(games);
 
     this.save();
     return { success: true, game, winTeam };
