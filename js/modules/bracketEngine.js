@@ -1035,6 +1035,141 @@ export function propagatePostFirstRoundFrom(games, sourceGame, depth = 0) {
   return { winnerPropagated, loserPropagated };
 }
 
+
+// ============================================================
+// BYEs ESTRUTURAIS (chaves reversas 17º–24º e 25º–27º)
+// ============================================================
+// Quando um confronto é BYE (ou vazio), não existe perdedor/vencedor para alimentar a vaga seguinte.
+// Estas rotinas descobrem essas vagas livres e fazem o estado restante avançar sozinho.
+const R17_FIRST_ROUND_RE = /^R17_[1-8]$/;
+
+function structuralSlotIsBye(games, game, slot) {
+  const winnerFeeders = games.filter(f => f.proxima_fase === game.code && f.proxima_fase_slot === slot);
+  const loserFeeders = games.filter(f => f.proxima_fase_perdedor === game.code && f.proxima_fase_perdedor_slot === slot);
+  if (!winnerFeeders.length && !loserFeeders.length) return false;
+  const winnerVoid = winnerFeeders.length > 0 && winnerFeeders.every(f => f.is_void);
+  const loserNone = loserFeeders.length > 0 && loserFeeders.every(f => f.is_bye);
+  return winnerVoid || loserNone;
+}
+
+function clearAutoByeFlags(games, game) {
+  if (game.vencedor_id) clearTeamDownstream(games, game, 'winner', game.vencedor_id);
+  game.is_bye = false;
+  game.is_void = false;
+  game.bye_auto = false;
+  game.bye_slot = null;
+  game.vencedor_id = null;
+  game.perdedor_id = null;
+  game.status = (game.lado_a && game.lado_b) ? 'em espera' : 'aguardando';
+}
+
+function setAutoBye(games, game, byeSlot) {
+  const keepKey = byeSlot === 'A' ? 'lado_b' : 'lado_a';
+  const byeKey = byeSlot === 'A' ? 'lado_a' : 'lado_b';
+  const activeTeam = game[keepKey];
+  const newWinnerId = activeTeam?.id || null;
+
+  if (game.is_bye && game.bye_auto && !game.is_void && game.bye_slot === byeSlot && game.vencedor_id === newWinnerId) {
+    return false;
+  }
+  if (game.vencedor_id && game.vencedor_id !== newWinnerId) {
+    clearTeamDownstream(games, game, 'winner', game.vencedor_id);
+  }
+  game[byeKey] = null;
+  game.is_bye = true;
+  game.is_void = false;
+  game.bye_auto = true;
+  game.bye_slot = byeSlot;
+  game.vencedor_id = newWinnerId;
+  game.perdedor_id = null;
+  game.status = newWinnerId ? 'encerrado' : 'aguardando';
+  if (newWinnerId) propagatePostFirstRoundFrom(games, game);
+  return true;
+}
+
+function setAutoVoid(games, game) {
+  if (game.is_bye && game.is_void && game.bye_auto) return false;
+  if (game.vencedor_id) clearTeamDownstream(games, game, 'winner', game.vencedor_id);
+  game.lado_a = null;
+  game.lado_b = null;
+  game.is_bye = true;
+  game.is_void = true;
+  game.bye_auto = true;
+  game.bye_slot = null;
+  game.vencedor_id = null;
+  game.perdedor_id = null;
+  game.status = 'encerrado';
+  return true;
+}
+
+// Com a 1ª Fase toda decidida e todos os perdedores já colocados em R17_1..R17_8, as vagas que
+// continuam vazias são BYEs (os estados que vieram de BYE na 1ª Fase não têm perdedor para enviar).
+function inferR17Byes(games) {
+  const r17 = games.filter(g => R17_FIRST_ROUND_RE.test(g.code || ''));
+  if (!r17.length) return false;
+
+  const firstRound = games.filter(g => isFirstRoundGame(g));
+  const firstRoundDone = firstRound.length > 0 && firstRound.every(g => {
+    if (g.is_bye) return Boolean(g.vencedor_id);
+    return g.status === 'encerrado' && Boolean(g.vencedor_id);
+  });
+  const realLosers = firstRound.filter(g => !g.is_bye).length;
+  const placed = r17.reduce((n, g) => n + (g.lado_a ? 1 : 0) + (g.lado_b ? 1 : 0), 0);
+  const complete = firstRoundDone && placed === realLosers;
+
+  let changed = false;
+  for (const g of r17) {
+    if (!complete) {
+      if (g.bye_auto && g.is_bye) { clearAutoByeFlags(games, g); changed = true; }
+      continue;
+    }
+    if (g.is_bye && !g.bye_auto) continue; // BYE marcado manualmente
+    const emptyA = !g.lado_a;
+    const emptyB = !g.lado_b;
+    if (emptyA && emptyB) {
+      changed = setAutoVoid(games, g) || changed;
+    } else if (emptyA || emptyB) {
+      changed = setAutoBye(games, g, emptyA ? 'A' : 'B') || changed;
+    } else if (g.bye_auto && g.is_bye) {
+      clearAutoByeFlags(games, g);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+// Detecta vagas livres (BYE) criadas pela estrutura da chave e faz o estado restante avançar
+export function applyStructuralByes(games) {
+  if (!Array.isArray(games) || !games.length) return;
+
+  for (let iter = 0; iter < 12; iter++) {
+    let changed = inferR17Byes(games);
+
+    for (const g of games) {
+      if (!g || isFirstRoundGame(g) || R17_FIRST_ROUND_RE.test(g.code || '')) continue;
+
+      const byeA = structuralSlotIsBye(games, g, 'A');
+      const byeB = structuralSlotIsBye(games, g, 'B');
+
+      if (g.is_bye && !g.bye_auto) continue; // BYE marcado manualmente: respeita
+
+      if (byeA && byeB) {
+        changed = setAutoVoid(games, g) || changed;
+      } else if (byeA || byeB) {
+        const slot = byeA ? 'A' : 'B';
+        // Se já existe um estado na vaga que seria BYE, o confronto foi montado à mão: não mexe
+        if ((slot === 'A' && g.lado_a) || (slot === 'B' && g.lado_b)) continue;
+        changed = setAutoBye(games, g, slot) || changed;
+      } else if (g.bye_auto && g.is_bye) {
+        clearAutoByeFlags(games, g);
+        changed = true;
+      }
+    }
+
+    if (!changed) break;
+  }
+}
+
 // Propaga vencedores e BYEs (e, após a 1ª Fase, também os perdedores) pelo grafo inteiro
 // fillOnly: só preenche vagas vazias, sem substituir equipes já colocadas (usado ao carregar dados salvos)
 export function propagateAllByes(games, { fillOnly = false } = {}) {
@@ -1089,6 +1224,8 @@ export function propagateAllByes(games, { fillOnly = false } = {}) {
       }
     }
   }
+
+  applyStructuralByes(games);
 }
 
 // Atualiza individualmente um confronto da 1ª rodada (C1 a C16)
@@ -1239,6 +1376,9 @@ export function propagateMatchResult(games, gameCode, resultData) {
       game.status = (vitoriasA > 0 || vitoriasB > 0) ? 'em andamento' : 'em espera';
     }
   }
+
+  // Vagas livres (BYE) das chaves reversas: o estado que ficou sem adversário avança sozinho
+  applyStructuralByes(games);
 
   return {
     success: true,
