@@ -3,6 +3,7 @@ import { store } from '../data/store.js';
 import { calculateCategoryPlacements, isSlotVagaLivre, isFirstRoundGame, clearPostFirstRoundPropagation } from './bracketEngine.js';
 import { openMatchModal, openEditFirstRoundCardModal, openMatchLineupModal } from './modal.js';
 import { toast } from './toast.js';
+import { applyProRealResults } from '../data/copaProReal.js';
 
 export const UF_TO_STATE_NAME = {
   AC: 'Acre',
@@ -151,6 +152,21 @@ export function initBracketView() {
     if (window.renderRanking && document.getElementById('view-ranking')?.classList.contains('active')) {
       window.renderRanking();
     }
+  };
+
+  window.handleLoadProRealResults = () => {
+    if (!window.auth || typeof window.auth.isAdmin !== 'function' || !window.auth.isAdmin()) {
+      toast.show({ title: 'Acesso Restrito', message: 'Apenas administradores podem carregar resultados.', type: 'warning' });
+      return;
+    }
+    if (!confirm('Carregar a chave principal REAL da categoria Profissional (súmula oficial CBT, 17–21/11/2026)? Isso substitui os confrontos e resultados atuais da categoria e distribui vencedores e perdedores nas chaves reversas.')) return;
+    const res = applyProRealResults(store, 'prof');
+    toast.show({
+      title: 'Chave real carregada',
+      message: `${res.aplicados} resultados aplicados${res.falhas.length ? ` (não aplicados: ${res.falhas.join(', ')})` : ''}.`,
+      type: res.falhas.length ? 'warning' : 'success'
+    });
+    window.switchBracketCategory('prof');
   };
 
   window.clearDirectMatchScore = (code, catId) => {
@@ -621,6 +637,9 @@ export function renderBracket() {
           <button class="btn btn-sm" style="background: #dc2626; color: #ffffff; border: none; font-weight: 700; padding: 0.4rem 0.8rem;" onclick="window.handleRemoveAllByesBracket()">
             🚫 Remover BYEs
           </button>
+          ${currentCategory === 'prof' ? `<button class="btn btn-sm" style="background: #16a34a; color: #ffffff; border: none; font-weight: 700; padding: 0.4rem 0.8rem;" onclick="window.handleLoadProRealResults()">
+            📥 Carregar chave real (PRO)
+          </button>` : ''}
         ` : ''}
         <button class="btn btn-outline btn-sm" style="color: #ffffff; border-color: rgba(255,255,255,0.35); background: rgba(255,255,255,0.08);" onclick="window.goToCategoryManager('${currentCategory}')">
           ${isAdmin ? '🏷️ Gerenciar Estados Participantes' : '🏷️ Ver Estados Participantes'}
