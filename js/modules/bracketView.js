@@ -1573,7 +1573,7 @@ function renderMatchCard(game, quadrantType = 'left') {
     if (isSlotBye || (isBye && !team)) {
       pillClass = 'is-bye';
       circleContent = '<span style="font-size: 0.85rem; line-height: 1;">⏩</span>';
-      nameDisplay = '<span style="color: #6ee7b7; font-weight: 800;">BYE</span>';
+      nameDisplay = '<span class="bye-label">BYE</span>';
     } else if (team) {
       if (isWinner) pillClass = 'is-winner';
       else if (isLoser) pillClass = 'is-loser';
@@ -1673,7 +1673,7 @@ function renderMatchCard(game, quadrantType = 'left') {
       ${renderQatarTeamPill(game.lado_b, 'B', isWinnerB, isWinnerA, slotBIsBye)}
 
       ${isBye ? `
-        <div style="text-align: center; padding: 0.15rem 0; font-size: 0.68rem; font-weight: 800; color: #34d399; background: rgba(5, 150, 105, 0.15); border-radius: 4px; margin-top: 0.2rem;">
+        <div class="bye-note">
           ⏩ Vitória por BYE automático
         </div>
       ` : ''}
@@ -1711,13 +1711,13 @@ function renderTableBracket(games) {
             const isByeB = g.bye_slot === 'B' || (isBye && !g.lado_b) || isSlotVagaLivre(games, g, 'B');
 
             const teamA = isByeA
-              ? '<span style="color: #059669; font-weight: 800;">⏩ BYE</span>'
+              ? '<span class="bye-tag">⏩ BYE</span>'
               : (g.lado_a 
                   ? `<div style="display: inline-flex; align-items: center; gap: 0.5rem;"><img src="assets/federations/${(g.lado_a.id || '').toLowerCase()}.jpg" alt="${g.lado_a.uf}" onerror="if (!this.dataset.triedPng) { this.dataset.triedPng = '1'; this.src='assets/federations/${(g.lado_a.id || '').toLowerCase()}.png'; } else if (!this.dataset.triedSvg) { this.dataset.triedSvg = '1'; this.src='assets/federations/${(g.lado_a.id || '').toLowerCase()}.svg'; } else { this.onerror=null; this.src='assets/logo.jpg'; }" style="width: 30px; height: 22px; border-radius: 2px; object-fit: contain; box-shadow: 0 1px 2px rgba(0,0,0,0.2); vertical-align: middle; background: #ffffff; padding: 1px;"> <strong>${g.lado_a.nome} (${g.lado_a.uf})</strong></div>` 
                   : '<span style="color: var(--text-muted); font-style: italic;">Aguardando</span>');
 
             const teamB = isByeB 
-              ? '<span style="color: #059669; font-weight: 800;">⏩ BYE</span>' 
+              ? '<span class="bye-tag">⏩ BYE</span>' 
               : (g.lado_b 
                   ? `<div style="display: inline-flex; align-items: center; gap: 0.5rem;"><img src="assets/federations/${(g.lado_b.id || '').toLowerCase()}.jpg" alt="${g.lado_b.uf}" onerror="if (!this.dataset.triedPng) { this.dataset.triedPng = '1'; this.src='assets/federations/${(g.lado_b.id || '').toLowerCase()}.png'; } else if (!this.dataset.triedSvg) { this.dataset.triedSvg = '1'; this.src='assets/federations/${(g.lado_b.id || '').toLowerCase()}.svg'; } else { this.onerror=null; this.src='assets/logo.jpg'; }" style="width: 30px; height: 22px; border-radius: 2px; object-fit: contain; box-shadow: 0 1px 2px rgba(0,0,0,0.2); vertical-align: middle; background: #ffffff; padding: 1px;"> <strong>${g.lado_b.nome} (${g.lado_b.uf})</strong></div>` 
                   : '<span style="color: var(--text-muted); font-style: italic;">Aguardando</span>');
