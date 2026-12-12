@@ -2,6 +2,25 @@
 const STANDARD_BYE_SLOTS_32 = [1, 30, 9, 22, 17, 14, 25, 6, 19, 11, 27, 3, 29, 5, 21, 13];
 
 // Semifinal 13º–16º: R13_SEMI_1 (perdedores de R9_1 e R9_2) e R13_SEMI_2 (perdedores de R9_3 e R9_4)
+function makeR21Semi(categoryId, idx) {
+  return {
+    id: `g_rev_r21_s${idx}`,
+    code: `R21_SEMI_${idx}`,
+    categoria_id: categoryId,
+    bracket: 'reversa_17_24',
+    fase: 'Semifinais (21º-24º)',
+    descricao: `Semifinal 21º-24º (${idx === 1 ? 'A' : 'B'})`,
+    lado_a: null,
+    lado_b: null,
+    is_bye: false,
+    status: 'aguardando',
+    proxima_fase: 'R21_FINAL',
+    proxima_fase_slot: idx === 1 ? 'A' : 'B',
+    proxima_fase_perdedor: 'R21_23LUGAR',
+    proxima_fase_perdedor_slot: idx === 1 ? 'A' : 'B'
+  };
+}
+
 function makeR13Semi(categoryId, idx) {
   return {
     id: `g_rev_r13_s${idx}`,
@@ -594,7 +613,7 @@ export function createGraphBracket(federations, categoryId, categoryByes = []) {
       status: 'aguardando',
       proxima_fase: i <= 2 ? 'R17_SEMI_1' : 'R17_SEMI_2',
       proxima_fase_slot: i % 2 === 1 ? 'A' : 'B',
-      proxima_fase_perdedor: i <= 2 ? 'R21_FINAL' : 'R21_23LUGAR', // Perdedores vão direto às disputas de 21º e 23º
+      proxima_fase_perdedor: i <= 2 ? 'R21_SEMI_1' : 'R21_SEMI_2', // Perdedores das quartas jogam as semifinais 21º-24º
       proxima_fase_perdedor_slot: i % 2 === 1 ? 'A' : 'B'
     });
   }
@@ -651,6 +670,10 @@ export function createGraphBracket(federations, categoryId, categoryByes = []) {
     proxima_fase: 'R17_FINAL', proxima_fase_slot: 'B',
     proxima_fase_perdedor: 'R17_19LUGAR', proxima_fase_perdedor_slot: 'B'
   });
+
+  // Semifinais 21º-24º (perdedores das quartas 17º-24º)
+  games.push(makeR21Semi(categoryId, 1));
+  games.push(makeR21Semi(categoryId, 2));
 
   // Semifinais 25º-27º
   games.push({
@@ -750,11 +773,23 @@ export function isSlotVagaLivre(games, game, slot) {
 export function normalizeCategoryGames(games = []) {
   if (!Array.isArray(games)) return games;
 
-  // Remove semifinais secundárias obsoletas da chave 17º–24º (R21_SEMI_1/2)
-  for (let i = games.length - 1; i >= 0; i--) {
-    const code = games[i]?.code;
-    if (code === 'R21_SEMI_1' || code === 'R21_SEMI_2') {
-      games.splice(i, 1);
+  // Semifinais 21º–24º: garante que existam (perdedores das quartas 17º–24º jogam semifinal)
+  const hasR17Q = games.some(g => g && g.code === 'R17_Q1');
+  if (hasR17Q) {
+    const catId = games.find(g => g && g.code === 'R17_Q1').categoria_id;
+    [1, 2].forEach(idx => {
+      if (!games.some(g => g && g.code === `R21_SEMI_${idx}`)) games.push(makeR21Semi(catId, idx));
+    });
+    // Migração: disputas 21º/23º antes recebiam os perdedores das quartas direto
+    const needsReset = games.some(g => g && /^R17_Q[1-4]$/.test(g.code) && !/^R21_SEMI_/.test(g.proxima_fase_perdedor || ''));
+    if (needsReset) {
+      games.forEach(g => {
+        if (g && (g.code === 'R21_FINAL' || g.code === 'R21_23LUGAR')) {
+          g.lado_a = null;
+          g.lado_b = null;
+          resetGameResult(g);
+        }
+      });
     }
   }
 
@@ -869,8 +904,15 @@ export function normalizeCategoryGames(games = []) {
         g.fase = 'Quartas de Final (17º-24º)';
         g.proxima_fase = idx <= 2 ? 'R17_SEMI_1' : 'R17_SEMI_2';
         g.proxima_fase_slot = idx % 2 === 1 ? 'A' : 'B';
-        g.proxima_fase_perdedor = idx <= 2 ? 'R21_FINAL' : 'R21_23LUGAR';
+        g.proxima_fase_perdedor = idx <= 2 ? 'R21_SEMI_1' : 'R21_SEMI_2';
         g.proxima_fase_perdedor_slot = idx % 2 === 1 ? 'A' : 'B';
+      } else if (g.code === 'R21_SEMI_1' || g.code === 'R21_SEMI_2') {
+        const idx = g.code.endsWith('1') ? 1 : 2;
+        g.fase = 'Semifinais (21º-24º)';
+        g.proxima_fase = 'R21_FINAL';
+        g.proxima_fase_slot = idx === 1 ? 'A' : 'B';
+        g.proxima_fase_perdedor = 'R21_23LUGAR';
+        g.proxima_fase_perdedor_slot = idx === 1 ? 'A' : 'B';
       } else if (g.code === 'R17_SEMI_1' || g.code === 'R17_SEMI_2') {
         const idx = g.code.endsWith('1') ? 1 : 2;
         g.fase = 'Semifinais (17º-24º)';

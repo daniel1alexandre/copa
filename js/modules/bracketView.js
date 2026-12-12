@@ -827,6 +827,7 @@ function getColumnDisputeBadge(faseName) {
     if (/semi/i.test(faseName)) return '⚔️ Valendo 13º ao 16º Lugar (1 jogo por quadrante)';
     if (/final/i.test(faseName)) return '🎯 Disputas: 13º e 15º Lugar';
   }
+  if (faseName.includes('21º-24º') && /semi/i.test(faseName)) return '⚔️ Valendo 21º ao 24º Lugar (1 jogo por quadrante)';
   if (faseName.includes('17º') || faseName.includes('24º')) {
     if (/semi/i.test(faseName)) return '⚔️ Valendo 17º ao 20º Lugar (1 jogo por quadrante)';
     if (/final/i.test(faseName)) return '🎯 Disputas: 17º, 19º, 21º e 23º Lugar';
@@ -1189,8 +1190,8 @@ function getMatchQuadrantCategory(game) {
   if (code === 'R13_SEMI_1') return 'left';
   if (code === 'R13_SEMI_2') return 'right';
 
-  if (code === 'R17_1' || code === 'R17_2' || code === 'R17_3' || code === 'R17_4' || code === 'R17_Q1' || code === 'R17_Q2' || code === 'R17_SEMI_1') return 'left';
-  if (code === 'R17_5' || code === 'R17_6' || code === 'R17_7' || code === 'R17_8' || code === 'R17_Q3' || code === 'R17_Q4' || code === 'R17_SEMI_2') return 'right';
+  if (code === 'R17_1' || code === 'R17_2' || code === 'R17_3' || code === 'R17_4' || code === 'R17_Q1' || code === 'R17_Q2' || code === 'R17_SEMI_1' || code === 'R21_SEMI_1') return 'left';
+  if (code === 'R17_5' || code === 'R17_6' || code === 'R17_7' || code === 'R17_8' || code === 'R17_Q3' || code === 'R17_Q4' || code === 'R17_SEMI_2' || code === 'R21_SEMI_2') return 'right';
 
   if (code === 'R25_Q1' || code === 'R25_Q2' || code === 'R25_SEMI_1') return 'left';
   if (code === 'R25_Q3' || code === 'R25_Q4' || code === 'R25_SEMI_2') return 'right';
@@ -1238,6 +1239,8 @@ function renderTreeBracket(games, subtab) {
           faseKey = '1ª Rodada (17º-24º)';
         } else if (g.code.startsWith('R17_Q')) {
           faseKey = 'Quartas de Final (17º-24º)';
+        } else if (g.code.startsWith('R21_SEMI')) {
+          faseKey = 'Semifinais (21º-24º)';
         } else if (g.code.includes('_SEMI')) {
           faseKey = 'Semifinais (17º-24º)';
         } else if (g.code.includes('_FINAL') || g.code.includes('_19LUGAR') || g.code.includes('_23LUGAR')) {
@@ -1284,6 +1287,7 @@ function renderTreeBracket(games, subtab) {
     'Semifinais (9º-16º)',
     'Semifinais (13º-16º)',
     'Semifinais (17º-24º)',
+    'Semifinais (21º-24º)',
     'Semifinais (17º-27º)',
     'Semifinais (25º-27º)',
     'Finais',
