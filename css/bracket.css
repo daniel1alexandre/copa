@@ -1645,3 +1645,52 @@ input[type="number"]::-webkit-inner-spin-button {
   letter-spacing: 0;
   flex-shrink: 0;
 }
+
+/* ============================================================
+   BYE — cor própria (roxo/magenta listrado), diferente do verde do vencedor
+   ============================================================ */
+.qatar-team-pill.is-bye {
+  background:
+    repeating-linear-gradient(135deg, rgba(255,255,255,0.10) 0 6px, rgba(255,255,255,0) 6px 12px),
+    linear-gradient(135deg, #7e22ce 0%, #be185d 100%) !important;
+  border: 2px dashed #f0abfc !important;
+  box-shadow: 0 0 10px rgba(217, 70, 239, 0.45) !important;
+}
+
+.qatar-team-pill.is-bye .qatar-pill-circle {
+  background: #fdf4ff;
+  border-color: #f0abfc;
+}
+
+.qatar-team-pill.is-bye .bye-label {
+  color: #ffffff;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.bye-note {
+  text-align: center;
+  padding: 0.15rem 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #f5d0fe;
+  background: rgba(168, 85, 247, 0.22);
+  border: 1px dashed rgba(240, 171, 252, 0.55);
+  border-radius: 4px;
+  margin-top: 0.2rem;
+}
+
+.bye-tag {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #7e22ce, #be185d);
+  color: #ffffff;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.bracket-match-card.is-bye {
+  border-color: #c026d3;
+}
